@@ -11,7 +11,7 @@ discovery_routes = Blueprint("discovery", __name__)
 def list_notes():
     query = request.args.get("q", "")
     service = current_app.extensions["note_service"]
-    courses = service.list_visible_courses(g.actor) if hasattr(service, "list_visible_courses") else []
+    courses = service.list_visible_courses(g.actor)
     try:
         notes = service.search_visible(g.actor, query)
     except BadRequest as error:

@@ -34,6 +34,56 @@ def test_landing_overview_stats_and_featured_excludes_hidden(student_client, app
     assert anon.get(visible_path).location == "/login"
 
 
+def test_visitor_sees_summaries_but_not_course_content(student_client, app):
+    path = upload(
+        student_client, title="Graph Theory", course_code="MATH301",
+        description="Private walkthrough of Dijkstra",
+    ).location
+
+    anon = app.test_client()
+    landing = anon.get("/")
+    assert b"Graph Theory" in landing.data and b"MATH301" in landing.data
+    assert b"Private walkthrough" not in landing.data
+    for protected in ("/notes", "/notes?q=MATH301", path, f"{path}/view", f"{path}/download"):
+        assert anon.get(protected).location == "/login"
+
+
+def test_landing_overview_uses_injected_repositories():
+    from contextlib import contextmanager
+    from datetime import datetime
+
+    from note_sharing.notes import Notes
+
+    class FakeDatabase:
+        @contextmanager
+        def transaction(self, **_):
+            yield None
+
+    note = Note(id=7, owner_id=1, title="Fake", course_code="CS999", file_key="0" * 32,
+                content_type="image/png", created_at=datetime(2026, 12, 1), status=NoteStatus.VISIBLE)
+
+    class FakeNotes:
+        def visible_counts(self, _):
+            return 1, 1, 1
+
+        def recent_visible(self, _, limit):
+            return [note][:limit]
+
+    class FakeRatings:
+        def stats(self, _, note_ids):
+            return {7: (4.5, 2)} if 7 in note_ids else {}
+
+    class FailingStorage:
+        def size(self, _):
+            raise AssertionError("landing must not stat files")
+
+    service = Notes(FakeDatabase(), FakeNotes(), None, None, FakeRatings(), FailingStorage(), 10)
+    overview = service.landing_overview(limit=6)
+    assert (overview.visible_notes, overview.course_count, overview.contributor_count) == (1, 1, 1)
+    assert overview.featured_notes[0].average == 4.5
+    assert overview.featured_notes[0].rating_count == 2
+
+
 def test_browse_course_chips_and_card_metadata(student_client):
     assert upload(student_client, DEMO_PNG, "diagram.png", title="UML Diagram", course_code="SWE301").status_code == 303
     assert upload(student_client, title="Week 1 Slides", course_code="CS101").status_code == 303

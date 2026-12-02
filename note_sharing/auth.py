@@ -27,6 +27,11 @@ class SqlUserRepository:
         session.add(user)
         session.flush()
 
+    def find_emails(self, session, user_ids):
+        if not user_ids:
+            return {}
+        return dict(session.execute(select(User.id, User.email).where(User.id.in_(user_ids))).all())
+
 
 class AccountService:
     def __init__(self, database: Database, users: UserRepository, domain: str):

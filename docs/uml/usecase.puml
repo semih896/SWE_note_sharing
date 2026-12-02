@@ -5,6 +5,7 @@ actor Student
 actor Moderator
 Moderator --|> Student
 rectangle "Note Sharing App" {
+usecase "View landing summaries" as LO
 usecase "Register" as R
 usecase "Log in" as L
 usecase "Log out" as O
@@ -22,6 +23,7 @@ usecase "Dismiss report" as DI
 usecase "Remove note" as RM
 usecase "Inspect hidden metadata" as I
 }
+Visitor -- LO
 Visitor -- R
 Visitor -- L
 Student -- O
@@ -38,8 +40,13 @@ U ..> V : <<include>>
 H ..> P : <<extend>> [3 open]
 AC ..> M : <<extend>>
 DI ..> M : <<extend>>
+note right of LO
+  Visitors see only counts and summaries
+  (title, course code, rating, date).
+end note
 note right of S
-  Note workflows require an authenticated session.
+  Search, detail, preview and download
+  require an authenticated session.
   Standard file routes serve only visible notes.
 end note
 @enduml

@@ -45,17 +45,18 @@ def create_app(
     if storage is None:
         storage = LocalFileStorage(Path(app.config["UPLOAD_ROOT"]))
     app.extensions["file_storage"] = storage
+    users = SqlUserRepository()
     if auth_service is None:
-        auth_service = AccountService(database, SqlUserRepository(), app.config["UNIVERSITY_DOMAIN"])
+        auth_service = AccountService(database, users, app.config["UNIVERSITY_DOMAIN"])
     notes = SqlNoteRepository()
     ratings = SqlRatingRepository()
     reports = SqlReportRepository()
     if note_service is None:
-        note_service = Notes(database, notes, reports, ratings, storage, app.config["MAX_FILE_BYTES"])
+        note_service = Notes(database, notes, users, reports, ratings, storage, app.config["MAX_FILE_BYTES"])
     if rating_service is None:
         rating_service = Ratings(database, notes, ratings)
     if report_service is None:
-        report_service = Reports(database, notes, reports)
+        report_service = Reports(database, notes, reports, users)
     app.extensions.update(
         auth_service=auth_service, note_service=note_service,
         rating_service=rating_service, report_service=report_service,
@@ -101,8 +102,7 @@ def create_app(
 
     @app.get("/")
     def index():
-        service = app.extensions["note_service"]
-        overview = service.landing_overview(limit=6) if hasattr(service, "landing_overview") else None
+        overview = app.extensions["note_service"].landing_overview(limit=6)
         return render_template("index.html", overview=overview)
 
     return app

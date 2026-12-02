@@ -12,7 +12,7 @@ Students share and discover notes they have permission to distribute. Moderators
 |---|---|---|
 | FR1 | 1 | Register a unique normalized email from the configured university domain, hash password, log in with correct credentials, and end the session on logout. Provision moderators administratively. |
 | FR2 | 1 | Signed-in user submits required title, course code and file, plus optional description. Valid upload becomes visible and searchable. Validation or storage failure creates no row. Failed database save rolls back and triggers file cleanup. |
-| FR3 | 1 | Signed-in user lists/searches visible notes by course code or title, case-insensitively. Empty matches have a clear UI state. |
+| FR3 | 1 | Signed-in user lists/searches visible notes by course code or title, case-insensitively. Empty matches have a clear UI state. Course content (description, preview, file, search results) requires sign-in; visitors may see only aggregate counts and summaries of recent visible notes (title, course code, file type, rating, date) on the landing page. |
 | FR4 | 1 | Signed-in user sees metadata and can view/download visible content through authorized routes. |
 | FR5 | 2 | Eligible user rates a visible note with an integer 1–5 and sees the computed average. |
 | FR6 | 2 | Eligible user can report a visible note with a nonblank reason. |

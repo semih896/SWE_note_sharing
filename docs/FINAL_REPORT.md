@@ -24,7 +24,7 @@ Requirements derive from the working report baseline, project brief, and scenari
 | --- | --- |
 | FR1 | Unique approved-domain email, salted password hash, login/logout, and administrative moderator provisioning. |
 | FR2 | Signed-in user uploads required title, course code, optional description, and validated PDF/JPG/PNG file (≤ 10 MB). |
-| FR3 | Signed-in user lists and searches visible notes by course code or title (case-insensitive) with a clear empty state. |
+| FR3 | Signed-in user lists and searches visible notes by course code or title (case-insensitive) with a clear empty state. Course content (description, inline preview, file download and search results) is never shown without sign-in; visitors see only aggregate counts and summaries of recent visible notes (title, course code, file type, rating, date) on the landing page. |
 | FR4 | Signed-in user views metadata, previews files inline, and downloads visible content via authorized routes. |
 | FR5 | Eligible non-owner user rates a visible note with an integer 1–5 and sees the computed average. |
 | FR6 | Eligible non-owner user reports a visible note with a nonblank reason (1–500 characters). |
@@ -69,13 +69,13 @@ The Incremental Model reduced schedule risk under the compressed December 4 dead
 
 ![usecase diagram](uml/rendered/usecase.svg)
 
-Visitors register or sign in. Authenticated students upload, search, view/download, rate, report, and delete their own notes, while moderators extend the student role with report review, hidden-metadata inspection, and note removal. Upload includes file validation, and reporting extends to automatic hiding at three open reports.
+Visitors see landing summaries (counts plus title and course code of recent visible notes, never course content), register, or sign in. Authenticated students upload, search, view/download, rate, report, and delete their own notes, while moderators extend the student role with report review, hidden-metadata inspection, and note removal. Upload includes file validation, and reporting extends to automatic hiding at three open reports.
 
 ### Figure 2. Upload activity
 
 ![activity diagram](uml/rendered/activity.svg)
 
-The upload workflow checks authentication, CSRF, required metadata, file signature, and the 10,000,000-byte limit before writing the file under an opaque key. If database commit fails after storage, the system rolls back, attempts file cleanup, and logs any cleanup failure while returning a safe error.
+The browser first pre-checks required fields, file type, and size so common mistakes are fixed before submission; this check is advisory only. The server then checks authentication, CSRF, required metadata, file signature, and the 10,000,000-byte limit before writing the file under an opaque key. If database commit fails after storage, the system rolls back, attempts file cleanup, and logs any cleanup failure while returning a safe error.
 
 ### Figure 3. Domain class model
 
@@ -87,7 +87,7 @@ Each note has one owner, normalized course code, opaque `file_key`, trusted `con
 
 ![sequence diagram](uml/rendered/sequence.svg)
 
-The report service opens a serialized `BEGIN IMMEDIATE` SQLite transaction before verifying visibility, non-ownership, and lifetime uniqueness. Inserting the `OPEN` report, counting open reports, and transitioning to `HIDDEN` at threshold occur atomically in one transaction, with full rollback on persistence failure.
+The report service opens a serialized `BEGIN IMMEDIATE` SQLite transaction before verifying visibility, non-ownership, and lifetime uniqueness. Inserting the `OPEN` report, counting open reports, and transitioning to `HIDDEN` at threshold occur atomically in one transaction, with full rollback on persistence failure. The same route answers a plain form post with a `303` redirect or an error page, and an `app.js` fetch request (`X-Requested-With: fetch`) with `200`/`403`/`404`/`409` JSON shown as a toast.
 
 ## 5. Architecture and design decisions
 
@@ -95,10 +95,10 @@ The report service opens a serialized `BEGIN IMMEDIATE` SQLite transaction befor
 
 ![architecture diagram](uml/rendered/architecture.svg)
 
-The browser communicates with a single Flask deployment organized into three layers: Presentation (Flask blueprints, Jinja2 templates, `app.css`/`app.js`), Service Layer (all business rules BR1–BR8 and transaction boundaries), and Data Access (SQLAlchemy repositories + private local `FileStorage`).
+The browser communicates with a single Flask deployment organized into three layers: Presentation (Flask blueprints, Jinja2 templates, `app.css`/`app.js`), Service Layer (all business rules BR1–BR8 and transaction boundaries), and Data Access (SQLAlchemy repositories + private local `FileStorage`). Pages are server-rendered; `app.js` adds progressive enhancement only (theme, upload pre-check, and `fetch` calls to the rating/report routes, which return JSON instead of a redirect). The public landing route reads aggregate data through `NoteService` like every other route.
 
-- **Repository pattern:** Services depend on repository protocols (`UserRepository`, `NoteRepository`, `RatingRepository`, `ReportRepository`) rather than raw SQL, isolating business rules for testing and keeping persistence changes localized. Trade-off: modest protocol maintenance overhead.
-- **Strategy pattern (`FileStorage`):** The `save`/`open`/`delete` interface decouples note workflows from `LocalFileStorage` so cloud object storage can be introduced later by adding one adapter and configuration wiring. Trade-off: small upfront abstraction before a second backend exists.
+- **Repository pattern:** Services depend on repository protocols (`UserRepository`, `NoteRepository`, `RatingRepository`, `ReportRepository`) rather than raw SQL; the `Sql*Repository` classes are the only application code that issues queries. The UI/UX redesign first added display queries (owner labels, rating statistics, course chips, landing counts) directly inside `Notes` and `Reports`; these were moved behind new repository methods (`find_emails`, `stats`, `find_score`, `list_visible_courses`, `visible_counts`, `recent_visible`) so services can again be unit-tested with fakes (`test_landing_overview_uses_injected_repositories`). Trade-off: modest protocol maintenance overhead.
+- **Strategy pattern (`FileStorage`):** The `save`/`open`/`delete`/`size` interface decouples note workflows from `LocalFileStorage` so cloud object storage can be introduced later by adding one adapter and configuration wiring. Trade-off: small upfront abstraction before a second backend exists.
 - **Monolith + SQLite trade-off:** A single deployable codebase with SQLite simplifies local setup and isolated testing for three developers. Serialized SQLite writes (`BEGIN IMMEDIATE`) guarantee atomic threshold decisions at the cost of lower write concurrency under heavy university-wide load.
 
 ## 6. Implementation and collaboration
@@ -127,13 +127,13 @@ Python 3.12, Flask 3.1.3, SQLAlchemy 2.1.9, SQLite, Flask-WTF 1.3.0, Jinja2, loc
 | Moderator queue, BR3 3+ badge, hidden metadata inspection, accept/dismiss | FR7, BR3, BR6 | Completed |
 | Owner `/notes/mine` management and logical removal by owner or moderator | FR8, BR4, BR7 | Completed |
 
-*Design refinements vs. early Nov 23 draft:* During implementation, the team tightened security and consistency by requiring authentication on `/notes` search (while `/` shows aggregate counts and visible note summaries that route through login), replacing hard-delete cascade with terminal logical removal (`REMOVED`, BR7) to retain audit history, normalizing `course_code` directly on `Note`, and standardizing browser form posts on PRG `303 See Other` (with optional JSON responses for in-page JS toasts).
+*Design refinements vs. early Nov 23 draft:* During implementation, the team tightened security and consistency by requiring authentication on `/notes` search and all course content (FR3 now states explicitly that `/` shows visitors only aggregate counts and visible note summaries that route through login), replacing hard-delete cascade with terminal logical removal (`REMOVED`, BR7) to retain audit history, normalizing `course_code` directly on `Note`, and standardizing browser form posts on PRG `303 See Other` (with optional JSON responses for in-page JS toasts).
 
 The Git history baseline records Increment 1 in `0cb9381` and Increment 2 in `73eee80`; commit and record the final December 2 UI/UX and test update hash plus actual individual PR/review evidence before submission.
 
 ## 7. Testing and evaluation
 
-The **36-case automated pytest suite** passed in **11.67–14.23 seconds** on Windows, Python 3.12.0, Flask 3.1.3, SQLAlchemy 2.1.9, Flask-WTF 1.3.0, and pytest 9.2.0 (`.\.venv\Scripts\python.exe -m pytest -v -s` and `-q`). All tests run against isolated temporary SQLite databases and private upload folders. Earlier headless Chrome rehearsals also verified end-to-end PNG upload/download and full moderation flows.
+The **36-case automated pytest suite** passed in **11.67–14.23 seconds** on Windows, Python 3.12.0, Flask 3.1.3, SQLAlchemy 2.1.9, Flask-WTF 1.3.0, and pytest 9.2.0 (`.\.venv\Scripts\python.exe -m pytest -v -s` and `-q`). After the repository refactor and FR3 clarification, two cases were added and the **38-case suite** passed in 45.72 s on Windows with Python 3.14.3 (`-q`). All tests run against isolated temporary SQLite databases and private upload folders. Earlier headless Chrome rehearsals also verified end-to-end PNG upload/download and full moderation flows.
 
 | Case / level | Condition or input | Expected outcome | Observed outcome (Dec 2, 2026) | Result |
 | --- | --- | --- | --- | --- |
@@ -150,6 +150,8 @@ The **36-case automated pytest suite** passed in **11.67–14.23 seconds** on Wi
 | T16, T21 / integration | Storage failure; DB commit failure with cleanup and forced cleanup failure | Safe `500`, rollback, cleanup attempted and logged | Storage/DB failures returned safe `500` without leaking internals; file cleaned up; failed cleanup logged (`test_ui_ux.py`). | Pass |
 | T25, T28, T30 / integration | Concurrent duplicate/threshold reports, missing/invalid CSRF, forced report/review rollback | Unique pair, `400` on bad CSRF, atomic rollback | Concurrency barrier produced `[303, 409]` and `[303, 404]`; missing/invalid CSRF returned `400`; report/note rolled back together. | Pass |
 | UI/UX suite (`test_ui_ux.py`) | Landing overview stats, course chips, inline `<img>`/`<iframe>`, BR2 notice, AJAX fetch JSON | Visible-only stats, preview tags, `200`/`409` JSON | All 5 UI/UX and T16 cleanup-log regression cases passed. | Pass |
+| FR3 visitor boundary / integration | Anonymous visitor opens `/`, `/notes`, search, detail, `/view`, `/download` | Landing shows title/course code only (no description); every content route redirects to `/login` | Matched; description absent from landing, all five routes returned `/login`. | Pass |
+| Repository isolation / unit | `Notes.landing_overview` built with in-memory fake repositories and a storage that fails on `size()` | Counts and rating stats come only from injected fakes; no file system access | Matched without a database. | Pass |
 | T18 / performance (NFR1) | 10 searches over 100 seeded notes | Max response time `< 2.0 s` | Observed max **0.0349 s** (range `0.0236–0.0349 s`). | Pass |
 | T19 / acceptance (NFR4) | Three first-time volunteers upload a note | Each completes within 3 minutes | Deferred by the team; no volunteer timings recorded yet. | Not run |
 
@@ -159,13 +161,13 @@ The **36-case automated pytest suite** passed in **11.67–14.23 seconds** on Wi
 
 **Security.** Werkzeug stores salted password hashes (NFR2). Actor identity and role are loaded from SQLite on every request. Flask-WTF CSRF protects all state-changing forms, and `LocalFileStorage` confines opaque 32-hex keys inside `instance/uploads/` so submitted filenames never become paths. File responses send `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`. Known security boundaries: magic-byte checks validate format prefixes rather than scanning for malware, and exact-domain checks verify address eligibility rather than mailbox ownership.
 
-**Maintainability.** Keeping business rules strictly in the service layer behind repository and storage protocols allowed the full UI/UX redesign and DTO enrichment to land with zero schema changes and immediate regression verification across all 36 tests. Known technical debt: search uses substring matching without full-text indexing or pagination, and logical removal will eventually require a retention/purge policy.
+**Maintainability.** Keeping business rules strictly in the service layer behind repository and storage protocols allowed the full UI/UX redesign and DTO enrichment to land with zero schema changes and immediate regression verification. A post-redesign review found that new display queries had bypassed the repositories and that `size()` was called outside the `FileStorage` interface; both were corrected and are guarded by a fake-repository unit test (38 tests in total). Known technical debt: search uses substring matching without full-text indexing or pagination, and logical removal will eventually require a retention/purge policy.
 
 **Future change — moving to cloud object storage.** Migrating `instance/uploads/` to cloud storage (e.g., S3/GCS) would add availability/backup requirements, introduce a `CloudFileStorage` class implementing `FileStorage` (`save`/`open`/`delete`/`size`), migrate existing opaque `file_key` objects with checksum verification, and require new mocked-client integration tests for timeouts, cleanup compensation, and access control—leaving `Notes`, routes, and templates largely unchanged while keeping visibility enforced through authorized server routes.
 
 ## 9. Conclusion, contributions and references
 
-The application delivers all eight functional requirements (FR1–FR8), business rules (BR1–BR8), and security/performance targets (NFR1–NFR3) in a cohesive dark/light campus web experience backed by 36 passing automated tests. Serialized transaction tests proved that report uniqueness, counting, and visibility transitions must share one `BEGIN IMMEDIATE` transaction, and rollback tests verified private file cleanup and safe error logging on persistence failures. Remaining pre-submission tasks are confirming verified member names/IDs/contributions, running the NFR4 volunteer trial if volunteers are available, regenerating the PDF report, and rehearsing the 3-member presentation.
+The application delivers all eight functional requirements (FR1–FR8), business rules (BR1–BR8), and security/performance targets (NFR1–NFR3) in a cohesive dark/light campus web experience backed by 38 passing automated tests. Serialized transaction tests proved that report uniqueness, counting, and visibility transitions must share one `BEGIN IMMEDIATE` transaction, and rollback tests verified private file cleanup and safe error logging on persistence failures. Remaining pre-submission tasks are confirming verified member names/IDs/contributions, running the NFR4 volunteer trial if volunteers are available, and rehearsing the 3-member presentation.
 
 | Planned ownership | Contribution entry pending team verification |
 | --- | --- |
@@ -182,4 +184,4 @@ The application delivers all eight functional requirements (FR1–FR8), business
 5. Flask, SQLAlchemy, Flask-WTF, SQLite, pytest, and Bootstrap 5.3.3 documentation (MIT license vendored in `note_sharing/static/bootstrap.LICENSE`).
 6. Software Engineering Semester Project Guidelines, pp. 1–4, and team repository history/traceability artifacts.
 
-**AI assistance disclosure.** Earlier report drafts and initial UML models used Claude (Anthropic). Planning, core implementation, tests, diagram synchronization, and report updates used ChatGPT/Codex. The December 2 UI/UX design system, template modernization, DTO enrichment, additional regression tests (`test_ui_ux.py`), and markdown synchronization were assisted by Antigravity (Gemini). All outputs were reviewed, tested, and verified against the running codebase; the team takes full responsibility and should tailor this disclosure to university policy before submission.
+**AI assistance disclosure.** Earlier report drafts and initial UML models used Claude (Anthropic). Planning, core implementation, tests, diagram synchronization, and report updates used ChatGPT/Codex. The December 2 UI/UX design system, template modernization, DTO enrichment, additional regression tests (`test_ui_ux.py`), and markdown synchronization were assisted by Antigravity (Gemini). The post-redesign architecture review, repository refactor, FR3 clarification, two added tests, UML/SVG updates, and report version 2.12-13 were assisted by Claude (Anthropic). All outputs were reviewed, tested, and verified against the running codebase; the team takes full responsibility and should tailor this disclosure to university policy before submission.

@@ -1,12 +1,12 @@
 @startuml
 actor Student
-participant UI
+participant "UI (form or app.js)" as UI
 participant ReportController as C
 participant ReportService as S
 participant "Repositories / Unit of Work" as R
 database SQLite as DB
 Student -> UI : Submit reason
-UI -> C : POST /notes/{id}/reports
+UI -> C : POST /notes/{id}/reports\n(app.js adds X-Requested-With: fetch)
 C -> C : validate CSRF and resolve session actor
 note over C,S : Continue with an authenticated actor and a nonblank reason.
 C -> S : create_report(actor, note_id, reason)
@@ -17,7 +17,11 @@ R --> S : note + existing report
 alt hidden, removed, owned by actor, or already reported
  S -> R : rollback
  S --> C : reject
- C --> UI : 404 / 403 / 409
+ alt fetch request
+  C --> UI : 404 / 403 / 409 JSON {ok: false, error}
+ else form post
+  C --> UI : 404 / 403 / 409 error page
+ end
 else valid
  S -> R : insert OPEN report; count OPEN
  R -> DB : INSERT; COUNT
@@ -36,8 +40,12 @@ else valid
  else success
  R --> S : committed
  S --> C : report ID
- C --> UI : 303 to note listing
+  alt fetch request
+   C --> UI : 200 JSON {ok: true, message, redirect}
+  else form post
+   C --> UI : 303 to note listing
+  end
  end
 end
-UI --> Student : Show result
+UI --> Student : Show result (toast or page)
 @enduml

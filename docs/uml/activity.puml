@@ -2,8 +2,12 @@
 |Student|
 start
 repeat
+repeat
 :Enter title, course, optional description, file;
+backward :See inline hint and fix input;
+repeat while (Browser pre-check: required fields, type, size ≤ 10 MB?) is (fail) not (pass)
 :Submit upload;
+note right: Pre-check is advisory; the server repeats every check.
 |System|
 if (Authenticated and valid CSRF token?) then (yes)
 if (Required fields, signature, size valid?) then (yes)

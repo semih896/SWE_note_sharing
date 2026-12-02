@@ -5,9 +5,9 @@ from werkzeug.exceptions import BadRequest, Conflict, Forbidden, NotFound
 
 from .auth import login_required
 from .contracts import Actor, NoteDetail, NoteRepository, NoteSummary, RatingRepository
-from .contracts import ReportRepository, ReportSummary
+from .contracts import ReportRepository, ReportSummary, UserRepository
 from .database import Database
-from .models import Note, NoteStatus, Rating, Report, ReportStatus, Role, User
+from .models import Note, NoteStatus, Rating, Report, ReportStatus, Role
 
 quality_routes = Blueprint("quality", __name__)
 HIDE_THRESHOLD = 3
@@ -22,6 +22,21 @@ class SqlRatingRepository:
 
     def average(self, session, note_id):
         return session.scalar(select(func.avg(Rating.score)).where(Rating.note_id == note_id))
+
+    def stats(self, session, note_ids):
+        if not note_ids:
+            return {}
+        rows = session.execute(
+            select(Rating.note_id, func.avg(Rating.score), func.count(Rating.score))
+            .where(Rating.note_id.in_(note_ids))
+            .group_by(Rating.note_id)
+        ).all()
+        return {note_id: (average, count) for note_id, average, count in rows}
+
+    def find_score(self, session, user_id, note_id):
+        return session.scalar(
+            select(Rating.score).where(Rating.user_id == user_id, Rating.note_id == note_id)
+        )
 
 
 class SqlReportRepository:
@@ -86,10 +101,13 @@ class Ratings:
 
 
 class Reports:
-    def __init__(self, database: Database, notes: NoteRepository, reports: ReportRepository):
+    def __init__(
+        self, database: Database, notes: NoteRepository, reports: ReportRepository, users: UserRepository,
+    ):
         self.database = database
         self.notes = notes
         self.reports = reports
+        self.users = users
 
     def create_report(self, actor: Actor, note_id: int, reason: str) -> int:
         reason = reason.strip()
@@ -129,7 +147,7 @@ class Reports:
             note = self.notes.find_by_id(session, note_id)
             if note is None or note.status != NoteStatus.HIDDEN:
                 raise NotFound()
-            owner_email = session.scalar(select(User.email).where(User.id == note.owner_id))
+            owner_email = self.users.find_emails(session, {note.owner_id}).get(note.owner_id)
             owner_label = owner_email.split("@", 1)[0] if owner_email else ""
             return NoteDetail(
                 note.id, note.owner_id, note.title, note.course_code, note.created_at,

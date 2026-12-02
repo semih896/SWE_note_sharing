@@ -10,10 +10,10 @@ from werkzeug.exceptions import BadRequest, Forbidden, InternalServerError, NotF
 from .auth import login_required
 from .contracts import (
     Actor, LandingOverview, NoteDetail, NoteFile, NoteRepository, NoteSummary,
-    OpenReportCloser, OwnedNote, RatingRepository,
+    OwnedNote, RatingRepository, ReportRepository, UserRepository,
 )
 from .database import Database
-from .models import Note, NoteStatus, Rating, Report, Role, User
+from .models import Note, NoteStatus, Role
 from .storage import FileStorage
 
 note_routes = Blueprint("notes", __name__, url_prefix="/notes")
@@ -54,14 +54,36 @@ class SqlNoteRepository:
             .order_by(Note.created_at.desc(), Note.id.desc())
         ))
 
+    def list_visible_courses(self, session):
+        return list(session.scalars(
+            select(Note.course_code).where(Note.status == NoteStatus.VISIBLE)
+            .distinct().order_by(Note.course_code)
+        ))
+
+    def visible_counts(self, session):
+        return session.execute(
+            select(
+                func.count(Note.id),
+                func.count(func.distinct(Note.course_code)),
+                func.count(func.distinct(Note.owner_id)),
+            ).where(Note.status == NoteStatus.VISIBLE)
+        ).one()
+
+    def recent_visible(self, session, limit):
+        return list(session.scalars(
+            select(Note).where(Note.status == NoteStatus.VISIBLE)
+            .order_by(Note.created_at.desc(), Note.id.desc()).limit(limit)
+        ))
+
 
 class Notes:
     def __init__(
-        self, database: Database, repository: NoteRepository,
-        reports: OpenReportCloser, ratings: RatingRepository, storage: FileStorage, max_bytes: int,
+        self, database: Database, repository: NoteRepository, users: UserRepository,
+        reports: ReportRepository, ratings: RatingRepository, storage: FileStorage, max_bytes: int,
     ):
         self.database = database
         self.repository = repository
+        self.users = users
         self.reports = reports
         self.ratings = ratings
         self.storage = storage
@@ -110,26 +132,10 @@ class Notes:
             return ""
         return email.split("@", 1)[0]
 
-    def _file_size(self, file_key: str) -> int | None:
-        sizer = getattr(self.storage, "size", None)
-        return sizer(file_key) if callable(sizer) else None
-
     def _batch_metadata(self, session, notes: list[Note]):
-        if not notes:
-            return {}, {}
-        owner_ids = {note.owner_id for note in notes}
-        note_ids = [note.id for note in notes]
-        owner_rows = session.execute(
-            select(User.id, User.email).where(User.id.in_(owner_ids))
-        ).all()
-        owners = {user_id: self._owner_label(email) for user_id, email in owner_rows}
-        rating_rows = session.execute(
-            select(Rating.note_id, func.avg(Rating.score), func.count(Rating.score))
-            .where(Rating.note_id.in_(note_ids))
-            .group_by(Rating.note_id)
-        ).all()
-        ratings = {note_id: (avg, count) for note_id, avg, count in rating_rows}
-        return owners, ratings
+        emails = self.users.find_emails(session, {note.owner_id for note in notes})
+        owners = {user_id: self._owner_label(email) for user_id, email in emails.items()}
+        return owners, self.ratings.stats(session, [note.id for note in notes])
 
     def _summary(
         self, note: Note, *, owner_label: str = "", average: float | None = None,
@@ -138,7 +144,7 @@ class Notes:
         return NoteSummary(
             note.id, note.owner_id, note.title, note.course_code, note.created_at,
             content_type=note.content_type,
-            file_size=self._file_size(note.file_key) if include_size else None,
+            file_size=self.storage.size(note.file_key) if include_size else None,
             owner_label=owner_label,
             average=average,
             rating_count=rating_count,
@@ -153,28 +159,18 @@ class Notes:
     def get_visible(self, actor: Actor, note_id: int) -> NoteDetail:
         with self.database.transaction() as session:
             note = self._visible(session, note_id)
-            owner_email = session.scalar(select(User.email).where(User.id == note.owner_id))
-            rating_row = session.execute(
-                select(func.avg(Rating.score), func.count(Rating.score))
-                .where(Rating.note_id == note.id)
-            ).one()
-            average, rating_count = rating_row[0], rating_row[1] or 0
-            user_rating = session.scalar(
-                select(Rating.score).where(Rating.user_id == actor.user_id, Rating.note_id == note.id)
-            )
-            has_reported = session.scalar(
-                select(Report.id).where(Report.user_id == actor.user_id, Report.note_id == note.id)
-            ) is not None
+            owners, ratings = self._batch_metadata(session, [note])
+            average, rating_count = ratings.get(note.id, (None, 0))
             return NoteDetail(
                 note.id, note.owner_id, note.title, note.course_code, note.created_at,
                 note.description, note.status,
                 content_type=note.content_type,
-                file_size=self._file_size(note.file_key),
-                owner_label=self._owner_label(owner_email),
+                file_size=self.storage.size(note.file_key),
+                owner_label=owners.get(note.owner_id, ""),
                 average=average,
                 rating_count=rating_count,
-                user_rating=user_rating,
-                has_reported=has_reported,
+                user_rating=self.ratings.find_score(session, actor.user_id, note.id),
+                has_reported=self.reports.find_by_pair(session, actor.user_id, note.id) is not None,
             )
 
     def download(self, actor: Actor, note_id: int) -> NoteFile:
@@ -216,12 +212,7 @@ class Notes:
 
     def list_visible_courses(self, actor: Actor) -> list[str]:
         with self.database.transaction() as session:
-            return list(session.scalars(
-                select(Note.course_code)
-                .where(Note.status == NoteStatus.VISIBLE)
-                .distinct()
-                .order_by(Note.course_code)
-            ))
+            return self.repository.list_visible_courses(session)
 
     def list_owned(self, actor: Actor) -> list[OwnedNote]:
         with self.database.transaction() as session:
@@ -232,7 +223,7 @@ class Notes:
                     note.id, note.owner_id, note.title, note.course_code, note.created_at,
                     note.status,
                     content_type=note.content_type,
-                    file_size=self._file_size(note.file_key),
+                    file_size=self.storage.size(note.file_key),
                     average=ratings.get(note.id, (None, 0))[0],
                     rating_count=ratings.get(note.id, (None, 0))[1],
                 )
@@ -242,29 +233,15 @@ class Notes:
     def landing_overview(self, limit: int = 6) -> LandingOverview:
         try:
             with self.database.transaction() as session:
-                visible_notes = session.scalar(
-                    select(func.count(Note.id)).where(Note.status == NoteStatus.VISIBLE)
-                ) or 0
-                course_count = session.scalar(
-                    select(func.count(func.distinct(Note.course_code)))
-                    .where(Note.status == NoteStatus.VISIBLE)
-                ) or 0
-                contributor_count = session.scalar(
-                    select(func.count(func.distinct(Note.owner_id)))
-                    .where(Note.status == NoteStatus.VISIBLE)
-                ) or 0
-                recent = list(session.scalars(
-                    select(Note)
-                    .where(Note.status == NoteStatus.VISIBLE)
-                    .order_by(Note.created_at.desc(), Note.id.desc())
-                    .limit(limit)
-                ))
-                _, ratings = self._batch_metadata(session, recent)
+                visible_notes, course_count, contributor_count = self.repository.visible_counts(session)
+                recent = self.repository.recent_visible(session, limit)
+                ratings = self.ratings.stats(session, [note.id for note in recent])
                 featured = [
                     self._summary(
                         note,
                         average=ratings.get(note.id, (None, 0))[0],
                         rating_count=ratings.get(note.id, (None, 0))[1],
+                        include_size=False,
                     )
                     for note in recent
                 ]
