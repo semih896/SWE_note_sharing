@@ -35,7 +35,14 @@ Arkadaşın kod değişiklikleri (repository metotları, `FileStorage.size`, `ha
 
 ### Final PDF
 - Yeni rapor: `output/pdf/Note_Sharing_Final_Report_2.12-14.36.pdf` (18 sayfa, 5 diyagram). Eski 9 sayfalık rapordaki tasarım kullanıldı: üstte "SOFTWARE ENGINEERING / SEMESTER TEAM PROJECT" başlığı ve teal çizgi, altta rapor sürümü ve sayfa numarası, teal tablo başlıkları ve şekil başlıkları, her diyagram kendi sayfasında tam genişlikte.
-- Kaldırılanlar: `output/pdf/Note_Sharing_Final_Report.pdf` (73eee80 sürümünden, UI değişikliğinden önceki eski içerik) ve `output/pdf/Note_Sharing_Final_Report_2.12-14.pdf` (bir önceki sade tasarım). 2.12-13 PDF'i yalnızca branch'te duruyor.
+- Önceki PDF'ler arşiv olarak `output/pdf/` içinde korunuyor; teslim edilecek güncel sürüm 2.12-14.36'dır:
+
+| Dosya | İçerik |
+| --- | --- |
+| `Note_Sharing_Final_Report.pdf` | İlk rapor (73eee80, 9 sayfa); UI yeniden tasarımından önceki içerik. Yeni PDF'in tasarımı buradan alındı. |
+| `Note_Sharing_Final_Report_2.12-13.pdf` | Branch'teki ilk düzeltme turunun raporu (13 sayfa, sade tasarım). |
+| `Note_Sharing_Final_Report_2.12-14.pdf` | Arkadaşın sürümüyle birleştirme sonrası rapor (18 sayfa, sade tasarım). |
+| `Note_Sharing_Final_Report_2.12-14.36.pdf` | **Güncel final rapor** (18 sayfa, ilk raporun tasarımı, düzeltilmiş UML). |
 
 ### PDF'i yeniden üretme (`tools/build_report_html.py`)
 Rapor değişince (üye adları, ekran görüntüleri vb.) aynı tasarımla yeni PDF:
