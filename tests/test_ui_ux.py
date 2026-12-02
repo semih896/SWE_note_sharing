@@ -41,6 +41,20 @@ def test_landing_overview_stats_and_featured_excludes_hidden(student_client, app
     assert anon.get(visible_path).location == "/login"
 
 
+def test_visitor_sees_summaries_but_not_course_content(student_client, app):
+    path = upload(
+        student_client, title="Graph Theory", course_code="MATH301",
+        description="Private walkthrough of Dijkstra",
+    ).location
+
+    anon = app.test_client()
+    landing = anon.get("/")
+    assert b"Graph Theory" in landing.data and b"MATH301" in landing.data
+    assert b"Private walkthrough" not in landing.data
+    for protected in ("/notes", "/notes?q=MATH301", path, f"{path}/view", f"{path}/download"):
+        assert anon.get(protected).location == "/login"
+
+
 def test_browse_course_chips_and_card_metadata(student_client):
     assert upload(student_client, DEMO_PNG, "diagram.png", title="UML Diagram", course_code="SWE301").status_code == 303
     assert upload(student_client, title="Week 1 Slides", course_code="CS101").status_code == 303

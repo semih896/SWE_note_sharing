@@ -88,7 +88,7 @@ November 30, 2026. Working tree based on `0cb9381`. Full suite ran with temporar
 
 ## UI/UX & verification update (December 2, 2026)
 
-December 2, 2026. Windows, Python 3.12.0, Flask 3.1.3, SQLAlchemy 2.1.9, pytest 9.2.0 (`.\.venv\Scripts\python.exe -m pytest -v -s`) and PythonAnywhere Linux Python 3.10 (`python -m pytest -q`). Full suite expanded from 31 to **40 passing automated tests** covering unit (in-memory fake repositories), integration, system, concurrency, CSRF, fault injection, and performance.
+December 2, 2026. Windows, Python 3.12.0, Flask 3.1.3, SQLAlchemy 2.1.9, pytest 9.2.0 (`.\.venv\Scripts\python.exe -m pytest -v -s`) and PythonAnywhere Linux Python 3.10 (`python -m pytest -q`). Full suite expanded from 31 to **40 passing automated tests** covering unit (in-memory fake repositories), integration, system, concurrency, CSRF, fault injection, and performance. The FR3 visitor-boundary test (`test_visitor_sees_summaries_but_not_course_content`) brings the suite to **41 passed** (Windows, Python 3.14.3, 48.43 s).
 
 | Cases | Status | Observed result |
 |---|---|---|

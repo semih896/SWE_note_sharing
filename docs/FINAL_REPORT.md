@@ -61,7 +61,7 @@ Requirements derive from the problem statement, the working report baseline, the
 | --- | --- | --- |
 | FR1 | 1 | Unique approved-domain email, salted password hash, login/logout, and administrative moderator provisioning. |
 | FR2 | 1 | Signed-in user uploads required title, course code, optional description, and validated PDF/JPG/PNG file (≤ 10 MB). |
-| FR3 | 1 | Signed-in user lists and searches visible notes by course code or title (case-insensitive) with a clear empty state. |
+| FR3 | 1 | Signed-in user lists and searches visible notes by course code or title (case-insensitive) with a clear empty state. Course content (description, inline preview, file download and search results) is never shown without sign-in; visitors see only aggregate counts and summaries of recent visible notes (title, course code, file type, rating, date) on the landing page. |
 | FR4 | 1 | Signed-in user views metadata, previews files inline, and downloads visible content via authorized routes. |
 | FR5 | 2 | Eligible non-owner user rates a visible note with an integer 1–5 and sees the computed average. |
 | FR6 | 2 | Eligible non-owner user reports a visible note with a nonblank reason (1–500 characters). |
@@ -120,8 +120,8 @@ The **Incremental Model** was chosen because the deadline was shortened to 4 Dec
 | --- | --- | --- |
 | Foundation & Phase 0 | 28 Nov | Phase 0 analysis, contract decisions, and team approval were completed on 30 Nov (workspace initially held design drafts only). |
 | Increment 1 (Core demo) | 29–30 Nov | Integrated and verified on 30 Nov (24 pytest tests + headless Chrome PNG workflow run). |
-| Increment 2 & feature freeze | 1–2 Dec | Increment 2 (ratings, reporting, BR3 auto-hide, moderation) and `/notes/mine` were verified on 30 Nov (31 pytest tests + Chrome moderation rehearsal). On 2 Dec, the 60-30-10 dark/light UI/UX redesign, Python 3.10 WSGI deployment (`semihvrl.pythonanywhere.com`), and 9 additional automated tests (unit fake-repo, full CSRF, T16 cleanup-log, T21 partial-write, UI/UX) were completed (**40 pytest tests passing**). |
-| Testing & final package | 3–4 Dec | Automated verification is complete (40/40 passed). Pending: verified member names/IDs/contributions, optional NFR4 volunteer trial, regenerated PDF report, and live 3-presenter rehearsal. |
+| Increment 2 & feature freeze | 1–2 Dec | Increment 2 (ratings, reporting, BR3 auto-hide, moderation) and `/notes/mine` were verified on 30 Nov (31 pytest tests + Chrome moderation rehearsal). On 2 Dec, the 60-30-10 dark/light UI/UX redesign, Python 3.10 WSGI deployment (`semihvrl.pythonanywhere.com`), and 9 additional automated tests (unit fake-repo, full CSRF, T16 cleanup-log, T21 partial-write, UI/UX) were completed (**40 pytest tests passing**); the FR3 visitor-boundary test raised the suite to **41**. |
+| Testing & final package | 3–4 Dec | Automated verification is complete (41/41 passed) and the time-stamped PDF report was regenerated. Pending: verified member names/IDs/contributions, optional NFR4 volunteer trial, and live 3-presenter rehearsal. |
 
 ### Risk management
 
@@ -145,7 +145,7 @@ Visitors view the public landing overview (aggregate visible counts and recent v
 
 ![activity diagram](uml/rendered/activity.svg)
 
-The upload workflow checks authentication, CSRF, required metadata, file signature, and the 10,000,000-byte limit before writing the file under an opaque key. If database commit fails after storage, the system rolls back, attempts file cleanup, and logs any cleanup failure while returning a safe error.
+The browser first pre-checks required fields, file type, and size so common mistakes are fixed before submission; this check is advisory only. The server then checks authentication, CSRF, required metadata, file signature, and the 10,000,000-byte limit before writing the file under an opaque key. If database commit fails after storage, the system rolls back, attempts file cleanup, and logs any cleanup failure while returning a safe error.
 
 ### Figure 3. Domain class model
 
@@ -241,7 +241,7 @@ Development followed vertical feature slices coordinated around shared contracts
 4. **Performance verification (NFR1):** Time 10 consecutive search requests over 100 seeded notes and assert maximum latency `< 2.0 s`.
 
 ### Test execution summary
-The **40-case automated pytest suite** passed in **12.46 seconds** on Windows, Python 3.12.0, Flask 3.1.3, SQLAlchemy 2.1.9, Flask-WTF 1.3.0, and pytest 9.2.0 (`.\.venv\Scripts\python.exe -m pytest -v -s`), and was also verified on PythonAnywhere (Linux, Python 3.10, `python -m pytest -q`).
+The **40-case automated pytest suite** passed in **12.46 seconds** on Windows, Python 3.12.0, Flask 3.1.3, SQLAlchemy 2.1.9, Flask-WTF 1.3.0, and pytest 9.2.0 (`.\.venv\Scripts\python.exe -m pytest -v -s`), and was also verified on PythonAnywhere (Linux, Python 3.10, `python -m pytest -q`). After the FR3 clarification, the added visitor-boundary test brought the suite to **41 passed** (Windows, Python 3.14.3, 48.43 s).
 
 | Case / level | Condition or input | Expected outcome | Observed outcome (Dec 2, 2026) | Result |
 | --- | --- | --- | --- | --- |
@@ -258,6 +258,7 @@ The **40-case automated pytest suite** passed in **12.46 seconds** on Windows, P
 | T16, T21 / unit & integration (fault) | Mid-stream storage write failure; DB commit failure with cleanup and forced cleanup failure | No partial file; safe `500`, rollback, cleanup attempted and logged | Mid-stream stream failure left `uploads/` empty; DB commit failure deleted file; forced cleanup failure returned safe `500` and logged error. | Pass |
 | T25, T28, T30 / integration (concurrency & security) | Concurrent duplicate/threshold reports, missing/invalid CSRF across all POST routes, forced report/review rollback | Unique pair, `400` on bad CSRF, atomic rollback | Concurrency barrier produced `[303, 409]` and `[303, 404]`; all Increment 1 & 2 POST routes rejected missing/invalid CSRF (`400`); report/note rolled back together. | Pass |
 | UI/UX suite (`test_ui_ux.py`) | Landing overview stats, course chips, inline `<img>`/`<iframe>`, BR2 notice, AJAX fetch JSON | Visible-only stats, preview tags, `200`/`409` JSON | All UI/UX regression assertions passed. | Pass |
+| FR3 visitor boundary / integration | Anonymous visitor opens `/`, `/notes`, search, detail, `/view`, `/download` | Landing shows title/course code only (no description); every content route redirects to `/login` | Matched; description absent from landing, all five routes returned `/login`. | Pass |
 | T18 / performance (NFR1) | 10 searches over 100 seeded notes | Max response time `< 2.0 s` | Observed max **0.0363 s** (range `0.0233–0.0363 s`). | Pass |
 | T19 / acceptance (NFR4) | Three first-time volunteers upload a note | Each completes within 3 minutes | Deferred by the team; no volunteer timings recorded yet. | Not run |
 
@@ -272,7 +273,7 @@ The **40-case automated pytest suite** passed in **12.46 seconds** on Windows, P
 | Quality attribute | Why it matters | How the design addresses it | How tests verify it |
 | --- | --- | --- | --- |
 | **Security** | Student credentials and private/hidden/removed uploads must not be misused or exposed. | Salted Werkzeug password hashing (NFR2), per-request server-side session actor & role resolution, Flask-WTF CSRF on all state-changing forms, extension + magic-byte + 10 MB upload checks, opaque 32-hex keys confined in private `instance/uploads/`, `private, no-store` and `nosniff` file headers. | T02–T04, T11, T14, T17, T20, T22–T23, T28 (full Increment 1 & 2 CSRF matrix). |
-| **Maintainability** | Rules, UI, and storage backends evolve after version 1 without breaking core behavior. | All business rules (BR1–BR8) live solely in the service layer; Repository and `FileStorage` Strategy decouple persistence and file I/O; DTO enrichment and the full 60-30-10 UI redesign landed with zero schema changes. | 40-case automated regression suite (unit fake-repo tests + integration + rollback tests T07–T16, T30). |
+| **Maintainability** | Rules, UI, and storage backends evolve after version 1 without breaking core behavior. | All business rules (BR1–BR8) live solely in the service layer; Repository and `FileStorage` Strategy decouple persistence and file I/O; DTO enrichment and the full 60-30-10 UI redesign landed with zero schema changes. | 41-case automated regression suite (unit fake-repo tests + integration + rollback tests T07–T16, T30). |
 
 ### Realistic future change: migrating uploaded files to cloud object storage
 If adoption grows from one department to the whole university, local disk capacity and single-server backups become bottlenecks, motivating a move from `instance/uploads/` to managed cloud object storage (e.g., S3 or Google Cloud Storage):
@@ -291,7 +292,7 @@ If adoption grows from one department to the whole university, local disk capaci
 
 ## 9. Conclusion, contributions and references
 
-The application delivers all eight functional requirements (FR1–FR8), business rules (BR1–BR8), and security/performance targets (NFR1–NFR3) in a responsive dark/light campus web experience deployed live on PythonAnywhere and backed by **40 passing automated tests**. Remaining items prior to final grading are filling in verified team member identities/individual contributions, running the optional 3-volunteer NFR4 timing trial (or keeping it honestly marked `Not run`), embedding live screenshots, regenerating the final PDF report, and completing the 3-presenter rehearsal (30–40 minutes total, ≥ 10 minutes per member).
+The application delivers all eight functional requirements (FR1–FR8), business rules (BR1–BR8), and security/performance targets (NFR1–NFR3) in a responsive dark/light campus web experience deployed live on PythonAnywhere and backed by **41 passing automated tests**. Remaining items prior to final grading are filling in verified team member identities/individual contributions, running the optional 3-volunteer NFR4 timing trial (or keeping it honestly marked `Not run`), embedding live screenshots, and completing the 3-presenter rehearsal (30–40 minutes total, ≥ 10 minutes per member).
 
 ### Lessons learned
 1. **Agreeing shared contracts before coding prevented rework:** Defining `Actor`, DTOs, repository protocols, and HTTP error conventions early allowed vertical feature slices and the later UI/UX redesign to integrate cleanly without schema migrations.
@@ -316,4 +317,4 @@ The application delivers all eight functional requirements (FR1–FR8), business
 5. Flask, SQLAlchemy, Flask-WTF, SQLite, pytest, and Bootstrap 5.3.3 documentation (MIT license vendored in `note_sharing/static/bootstrap.LICENSE`).
 6. Software Engineering Semester Project Guidelines, pp. 1–4, and team repository history/traceability artifacts.
 
-**AI assistance disclosure.** Earlier report drafts and initial UML models used Claude (Anthropic). Planning, core implementation, tests, diagram synchronization, and report updates used ChatGPT/Codex. The December 2 UI/UX design system, template modernization, DTO enrichment, Python 3.10 compatibility, WSGI setup, expanded unit/CSRF/partial-write/UI tests (`test_ui_ux.py`), and report/documentation synchronization were assisted by Antigravity (Gemini). All outputs were reviewed, executed, and verified against the running codebase; the team takes full responsibility and should adapt this disclosure to university policy before submission.
+**AI assistance disclosure.** Earlier report drafts and initial UML models used Claude (Anthropic). Planning, core implementation, tests, diagram synchronization, and report updates used ChatGPT/Codex. The December 2 UI/UX design system, template modernization, DTO enrichment, Python 3.10 compatibility, WSGI setup, expanded unit/CSRF/partial-write/UI tests (`test_ui_ux.py`), and report/documentation synchronization were assisted by Antigravity (Gemini). The post-redesign architecture review, FR3 clarification and visitor-boundary test, activity-diagram pre-check update, and the time-stamped PDF report build were assisted by Claude (Anthropic). All outputs were reviewed, executed, and verified against the running codebase; the team takes full responsibility and should adapt this disclosure to university policy before submission.
