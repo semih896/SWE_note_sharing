@@ -157,7 +157,7 @@ Each note has one owner, normalized course code, opaque `file_key`, trusted `con
 
 ![sequence diagram](uml/rendered/sequence.svg)
 
-The report service opens a serialized `BEGIN IMMEDIATE` SQLite transaction before verifying visibility, non-ownership, and lifetime uniqueness via repositories. Inserting the `OPEN` report, counting open reports, and transitioning to `HIDDEN` at threshold occur atomically in one transaction, with full rollback on persistence failure. Standard HTML submissions return `303` redirects or error pages, while progressive-enhancement `app.js` requests (`X-Requested-With: fetch`) receive `200`/`409` JSON responses for in-page toast feedback.
+The report service opens a serialized `BEGIN IMMEDIATE` SQLite transaction before verifying visibility, non-ownership, and lifetime uniqueness via repositories. Inserting the `OPEN` report, counting open reports, and transitioning to `HIDDEN` at threshold occur atomically in one transaction, with full rollback on persistence failure. Standard HTML submissions return `303` redirects or error pages, while progressive-enhancement `app.js` requests (`X-Requested-With: fetch`) receive JSON with the same status codes (`200`, or `400`/`403`/`404`/`409`) for in-page toast feedback.
 
 *Model-to-code consistency note:* Central user stories (US1 upload, US2 moderation) and business rules (BR1–BR8) appear consistently across all four diagrams and the implementation. Domain responsibilities shown as helper methods in the conceptual class diagram (`verifyPassword()`, `isVisible()`, `updateScore()`, `accept()`, `dismiss()`) are executed inside the service layer (`auth.py`, `notes.py`, `quality.py`) so SQLAlchemy ORM entities remain lightweight persistence models.
 
@@ -170,7 +170,7 @@ The report service opens a serialized `BEGIN IMMEDIATE` SQLite transaction befor
 ### Architectural style, justification, and trade-offs
 The system uses a **Three-Layer Monolithic Client–Server Architecture** deployed as a single Flask web application:
 1. **Presentation Layer:** Flask blueprints (`auth.py`, `notes.py`, `discovery.py`, `quality.py`), Jinja2 templates, local Bootstrap 5.3.3, and zero-dependency `app.css` / `app.js`. Handles HTTP requests, sessions, CSRF, form parsing, and HTML/JSON rendering.
-2. **Service Layer:** `AccountService`, `Notes`, `Ratings`, and `Reports`. Owns all authorization checks, business rules (BR1–BR8), and SQLite transaction boundaries.
+2. **Service Layer:** `AccountService`, `Notes`, `Ratings`, and `Reports`, which implement the `AuthService`, `NoteService`, `RatingService`, and `ReportService` protocols named in Figure 5 and `CONTRACTS.md`. Owns all authorization checks, business rules (BR1–BR8), and SQLite transaction boundaries.
 3. **Data Access Layer:** SQLAlchemy repositories (`SqlUserRepository`, `SqlNoteRepository`, `SqlRatingRepository`, `SqlReportRepository`) and the private `LocalFileStorage` adapter writing outside `static/`.
 
 - **Fit for team size, project needs, and quality attributes:** One codebase and single WSGI deployment unit keep setup simple for three developers under a two-week schedule. Centralizing BR1–BR8 exclusively in services improves **maintainability** (e.g., changing `HIDE_THRESHOLD = 3` touches one constant) and **security** (authorization and validation cannot be bypassed across scattered routes).
@@ -227,10 +227,8 @@ The system uses a **Three-Layer Monolithic Client–Server Architecture** deploy
 
 *Design refinements vs. early Nov 23 draft:* During implementation, the team tightened security and consistency by requiring authentication on `/notes` search (while `/` shows aggregate counts and visible note summaries that route through login), replacing hard-delete cascade with terminal logical removal (`REMOVED`, BR7) to retain audit history, normalizing `course_code` directly on `Note`, and standardizing browser form posts on PRG `303 See Other` (with optional JSON responses for in-page JS toasts).
 
-### Collaboration, version control, and live screenshots
+### Collaboration and version control
 Development followed vertical feature slices coordinated around shared contracts (`CONTRACTS.md`) and incremental regression gates (`0cb9381` for Increment 1 core, `73eee80` for Increment 2 ratings/moderation, followed by `/notes/mine`, the December 2 UI/UX redesign, Python 3.10 compatibility, and WSGI deployment published to `https://github.com/semih896/SWE_note_sharing` and hosted live at `https://semihvrl.pythonanywhere.com`). Secrets (`.env`), local databases (`instance/*.sqlite3`), private uploads (`instance/uploads/`), and virtual environments (`.venv/`) remain excluded via `.gitignore`.
-
-*(Before exporting the final PDF, attach 2–3 brief screenshots from `https://semihvrl.pythonanywhere.com` illustrating the Browse view with course chips, the Note Detail view with inline preview & 5-star rating, and the Moderator Review queue with the BR3 `3+` badge; do not paste raw source-code listings into the report.)*
 
 ## 7. Testing and evaluation
 

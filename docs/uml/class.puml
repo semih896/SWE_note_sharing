@@ -1,4 +1,7 @@
 @startuml
+skinparam shadowing false
+skinparam nodesep 70
+skinparam ranksep 80
 class User {
  id: int
  email: string {unique, normalized}
@@ -47,15 +50,15 @@ enum ReportStatus {
  ACCEPTED
  DISMISSED
 }
-User "1" -- "0..*" Note : owns
-User "1" -- "0..*" Rating
-User "1" -- "0..*" Report
-Note "1" -- "0..*" Rating
-Note "1" -- "0..*" Report
-User ..> Role
+User "1" -- "0..*" Note : owns >
+User "1" -- "0..*" Rating : gives >
+User "1" -- "0..*" Report : files >
+Note "1" -- "0..*" Rating : receives >
+Note "1" -- "0..*" Report : receives >
+User .right.> Role
 Note ..> NoteStatus
 Report ..> ReportStatus
-note bottom of Note
+note right of Note
  BR1/5: unique user/note pairs
  BR2/5: no self-rating/report
  BR3: three open reports hide note

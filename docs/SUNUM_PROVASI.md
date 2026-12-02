@@ -22,11 +22,11 @@
 
 - **Neden arama (`/notes`) giriş gerektiriyor?** Kampüs içi gizlilik ve sözleşme (BR6 / `CONTRACTS.md`) gereği dosya ve arama rotaları oturum gerektirir; `/` ana sayfası ise yalnızca görünür notlara ait genel sayıları ve başlık özetlerini gösterir, tıklanınca girişe yönlendirir.
 - **Neden silme işleminde kayıtlar fiziksel olarak silinmiyor (BR7)?** İlk taslaktaki fiziksel cascade silme yerine mantıksal silme (`REMOVED`) tercih edildi; böylece moderasyon denetim geçmişi ve rapor kayıtları korunurken standart dosya erişimi tamamen kapatılır.
-- **Neden `201 Created` yerine `303 See Other` kullanılıyor?** Sunucu taraflı HTML formlarında Post/Redirect/Get (PRG) deseni tarayıcı yenilemesinde çift gönderimi önler; JS aktifken ise `X-Requested-With: fetch` ile aynı HTTP durum kodlarıyla (`200`/`409`) sayfa içi toast bildirimi sağlanır.
+- **Neden `201 Created` yerine `303 See Other` kullanılıyor?** Sunucu taraflı HTML formlarında Post/Redirect/Get (PRG) deseni tarayıcı yenilemesinde çift gönderimi önler; JS aktifken ise `X-Requested-With: fetch` ile aynı HTTP durum kodlarıyla (`200` veya `400`/`403`/`404`/`409`) sayfa içi toast bildirimi sağlanır.
 
 ## Teslim Öncesi Kontrol Listesi
 
 - `docs/FINAL_REPORT.md` içindeki ekip üyesi adları, öğrenci numaraları, gerçek katkılar, eğitmen adı ve son GitHub commit hash'i doldurulmalı.
 - İmkân varsa 3 sınıf arkadaşıyla NFR4 (3 dakika altı ilk yükleme) zaman ölçümü yapılıp rapora işlenmeli; yapılmazsa `Not run` olarak dürüstçe bırakılmalı.
-- Güncel `docs/FINAL_REPORT.md` üzerinden `output/pdf/Note_Sharing_Final_Report.pdf` yeniden üretilmeli.
+- Güncel PDF: `output/pdf/Note_Sharing_Final_Report_2.12-14.36.pdf`. Üye bilgileri veya ekran görüntüleri eklendikten sonra yeni tarih-saat etiketiyle yeniden üretilmeli (adımlar: `docs/CLAUDE_DEGISIKLIKLERI.md`).
 - Prova yapıldığında tarih, katılan üyeler ve çıkan sorunlar kaydedilmeli.

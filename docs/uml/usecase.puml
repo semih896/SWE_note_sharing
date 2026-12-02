@@ -1,9 +1,11 @@
 @startuml
 left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
 actor Visitor
 actor Student
 actor Moderator
-Moderator --|> Student
+Student <|-- Moderator
 rectangle "Note Sharing App" {
 usecase "View landing overview" as OV
 usecase "Register" as R
@@ -27,21 +29,21 @@ Visitor -- OV
 Visitor -- R
 Visitor -- L
 Student -- OV
-Student -- O
-Student -- U
 Student -- S
 Student -- D
-Student -- X
+Student -- U
 Student -- A
 Student -- P
+Student -- X
+Student -- O
 Moderator -- M
-Moderator -- RM
 Moderator -- I
+Moderator -- RM
 U ..> V : <<include>>
-H ..> P : <<extend>> [3 open]
-AC ..> M : <<extend>>
-DI ..> M : <<extend>>
-note right of S
+P <.. H : <<extend>>\n[3 open reports]
+M <.. AC : <<extend>>
+M <.. DI : <<extend>>
+note bottom of Student
   Landing overview shows aggregate counts
   and visible note titles only.
   Search, detail, and file routes require
