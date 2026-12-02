@@ -1,13 +1,20 @@
+from contextlib import contextmanager
+from io import BytesIO
 import logging
 import re
 
+import pytest
 from sqlalchemy import event
 from sqlalchemy.exc import OperationalError
+from werkzeug.exceptions import BadRequest, Conflict, Forbidden
 
 from note_sharing.cli import DEMO_PNG
-from note_sharing.models import Note, NoteStatus
+from note_sharing.contracts import Actor
+from note_sharing.models import Note, NoteStatus, Report, ReportStatus, Role
+from note_sharing.quality import Ratings, Reports
+from note_sharing.storage import LocalFileStorage
 
-from test_increment_one import register, sign_in, student_client, upload  # noqa: F401
+from test_increment_one import DOMAIN, PASSWORD, PDF, register, sign_in, student_client, upload  # noqa: F401
 
 
 def _csrf(client, path):
@@ -125,3 +132,122 @@ def test_database_commit_and_cleanup_failure_logs_safely(student_client, app, da
     assert b"disk read-only" not in response.data
     assert b"db down" not in response.data
     assert any("Could not clean up upload" in record.message for record in caplog.records)
+
+
+class _FakeDatabase:
+    @contextmanager
+    def transaction(self, *, serialize_write: bool = False):
+        yield object()
+
+
+class _FakeNoteRepo:
+    def __init__(self, note: Note):
+        self.notes = {note.id: note}
+
+    def find_by_id(self, _session, note_id):
+        return self.notes.get(note_id)
+
+    def update_status(self, _session, note_id, status):
+        self.notes[note_id].status = status
+
+
+class _FakeRatingRepo:
+    def __init__(self):
+        self.scores: dict[tuple[int, int], int] = {}
+
+    def upsert(self, _session, user_id, note_id, score):
+        self.scores[(user_id, note_id)] = score
+
+    def average(self, _session, note_id):
+        values = [s for (_u, n), s in self.scores.items() if n == note_id]
+        return sum(values) / len(values) if values else None
+
+
+class _FakeReportRepo:
+    def __init__(self):
+        self.reports: list[Report] = []
+
+    def find_by_pair(self, _session, user_id, note_id):
+        return next((r for r in self.reports if r.user_id == user_id and r.note_id == note_id), None)
+
+    def insert(self, _session, report):
+        report.id = len(self.reports) + 1
+        report.status = ReportStatus.OPEN
+        self.reports.append(report)
+
+    def count_open(self, _session, note_id):
+        return sum(1 for r in self.reports if r.note_id == note_id and r.status == ReportStatus.OPEN)
+
+
+def test_rating_service_unit_with_fake_repositories():
+    note = Note(
+        id=1, owner_id=10, title="Unit Test Note", course_code="CS101",
+        file_key="a" * 32, content_type="application/pdf", status=NoteStatus.VISIBLE,
+    )
+    service = Ratings(_FakeDatabase(), _FakeNoteRepo(note), _FakeRatingRepo())
+    owner = Actor(10, Role.STUDENT)
+    peer_a = Actor(11, Role.STUDENT)
+    peer_b = Actor(12, Role.STUDENT)
+
+    with pytest.raises(Forbidden):
+        service.rate(owner, 1, 5)
+    with pytest.raises(BadRequest):
+        service.rate(peer_a, 1, 6)
+    assert service.rate(peer_a, 1, 3) == 3.0
+    assert service.rate(peer_a, 1, 5) == 5.0
+    assert service.rate(peer_b, 1, 2) == 3.5
+
+
+def test_report_service_unit_with_fake_repositories():
+    note = Note(
+        id=1, owner_id=10, title="Flagged Note", course_code="CS101",
+        file_key="b" * 32, content_type="application/pdf", status=NoteStatus.VISIBLE,
+    )
+    notes = _FakeNoteRepo(note)
+    service = Reports(_FakeDatabase(), notes, _FakeReportRepo())
+
+    with pytest.raises(Forbidden):
+        service.create_report(Actor(10, Role.STUDENT), 1, "Self report")
+    assert service.create_report(Actor(11, Role.STUDENT), 1, "First") == 1
+    with pytest.raises(Conflict):
+        service.create_report(Actor(11, Role.STUDENT), 1, "Duplicate")
+    assert note.status == NoteStatus.VISIBLE
+    assert service.create_report(Actor(12, Role.STUDENT), 1, "Second") == 2
+    assert note.status == NoteStatus.VISIBLE
+    assert service.create_report(Actor(13, Role.STUDENT), 1, "Third") == 3
+    assert note.status == NoteStatus.HIDDEN
+
+
+def test_increment_one_routes_reject_missing_and_invalid_csrf(student_client, app):
+    anon = app.test_client()
+    for client, path, data in (
+        (anon, "/register", {"email": f"nocsrf@{DOMAIN}", "password": PASSWORD}),
+        (anon, "/login", {"email": f"student@{DOMAIN}", "password": PASSWORD}),
+        (student_client, "/logout", {}),
+        (
+            student_client,
+            "/notes/new",
+            {"title": "Blocked", "course_code": "CS101", "file": (BytesIO(PDF), "x.pdf")},
+        ),
+    ):
+        for extra in ({}, {"csrf_token": "invalid"}):
+            payload = {**data, **extra}
+            if "file" in payload:
+                payload["file"] = (BytesIO(PDF), "x.pdf")
+            assert client.post(path, data=payload).status_code == 400
+
+
+def test_local_storage_cleans_partial_file_on_midstream_error(tmp_path):
+    class FailingStream:
+        def __init__(self):
+            self.chunks = [b"%PDF-1.4\npartial-bytes"]
+
+        def read(self, _size=-1):
+            if self.chunks:
+                return self.chunks.pop(0)
+            raise OSError("simulated mid-stream disk failure")
+
+    storage = LocalFileStorage(tmp_path / "uploads")
+    with pytest.raises(OSError, match="simulated mid-stream disk failure"):
+        storage.save(FailingStream())
+    assert list((tmp_path / "uploads").iterdir()) == []

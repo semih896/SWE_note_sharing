@@ -23,6 +23,12 @@ class SqlUserRepository:
     def find_by_email(self, session, email):
         return session.scalar(select(User).where(User.email == email))
 
+    def find_emails_by_ids(self, session, user_ids):
+        if not user_ids:
+            return {}
+        rows = session.execute(select(User.id, User.email).where(User.id.in_(user_ids))).all()
+        return {user_id: email for user_id, email in rows}
+
     def insert(self, session, user):
         session.add(user)
         session.flush()

@@ -48,4 +48,4 @@ To demonstrate the full threshold workflow, upload a note as the seeded student 
 
 ## Known limitations
 
-Search uses literal case-insensitive substring matching without pagination. Logical removal retains private files and review history (physical retention/cleanup policy is deferred). Automated verification currently stands at **36 passing pytest cases**; the timed volunteer trial for NFR4 remains pending. See [PROJECT_STATUS.md](PROJECT_STATUS.md), [TRACEABILITY.md](TRACEABILITY.md), and [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md) for test evidence and [ROADMAP.md](ROADMAP.md) for ownership.
+Search uses literal case-insensitive substring matching without pagination. Logical removal retains private files and review history (physical retention/cleanup policy is deferred). Automated verification currently stands at **40 passing pytest cases** (unit, integration, system, concurrency, CSRF, rollback, and performance); the timed volunteer trial for NFR4 remains pending. See [PROJECT_STATUS.md](PROJECT_STATUS.md), [TRACEABILITY.md](TRACEABILITY.md), and [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md) for test evidence and [ROADMAP.md](ROADMAP.md) for ownership.

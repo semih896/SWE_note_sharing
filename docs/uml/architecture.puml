@@ -1,25 +1,28 @@
 @startuml
+actor Visitor
 actor Student
 actor Moderator
-component Browser
+component "Browser\n(HTML / Bootstrap + app.js)" as Browser
+Visitor --> Browser
 Student --> Browser
 Moderator --> Browser
 package "Flask monolith" {
  component "Auth / Note / Search / Rating / Report / Moderation routes" as UI
  component "AuthService / NoteService / RatingService / ReportService" as S
  component "Repositories + shared transaction" as R
- interface FileStorage
+ interface "FileStorage\n(save / open / delete / size)" as FileStorage
  component LocalFileStorage as L
  UI --> S
  note on link
-   Search routes call NoteService.
-   Services own transaction boundaries.
+   Search & landing routes call NoteService.
+   Services depend only on repository & storage protocols
+   and own transaction boundaries.
  end note
  S --> R
  S --> FileStorage
  L ..|> FileStorage
 }
-Browser --> UI
+Browser --> UI : HTML forms / fetch JSON
 database SQLite
 folder "Private uploads" as F
 R --> SQLite

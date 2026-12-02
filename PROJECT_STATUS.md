@@ -10,12 +10,12 @@
   - Note detail (`/notes/<id>`) with inline `<img>` / `<iframe>` previews, interactive 5-star hover rating (BR1 update + BR2 owner notice), and modal-based reporting with `409 Conflict` / success toast notifications via progressive-enhancement JSON responses (`X-Requested-With: fetch`) while preserving standard `303`/`400`/`403`/`404`/`409` HTML form behavior.
   - Aligned My Notes, Moderator Queue (with BR3 `3+` threshold warning badge), Hidden Metadata Inspection (no download link), Account, and Error pages.
 - Enriched view DTOs (`NoteSummary`, `OwnedNote`, `NoteDetail`, `LandingOverview`) in `contracts.py`, added batch metadata loading (zero N+1 queries) and `list_visible_courses` / `landing_overview` in `notes.py`, and added `LocalFileStorage.size` in `storage.py`.
-- Added 5 new regression tests in `tests/test_ui_ux.py` covering landing stats + BR6 exclusion, course chips/metadata, inline PDF/PNG previews + BR2 notice, AJAX rating/duplicate-report `409` JSON handling, and T16 DB-commit + cleanup-failure logging.
-- **Verification run (December 2, 2026):** Windows, Python 3.12.0, Flask 3.1.3, SQLAlchemy 2.1.9, Flask-WTF 1.3.0, pytest 9.2.0 (local working directory without `.git` metadata).
-  - `.\.venv\Scripts\python.exe -m pytest -v -s` → **36 passed in 11.67 s** (31 core/increment regression tests + 5 UI/UX & T16 tests).
-  - Final check `.\.venv\Scripts\python.exe -m pytest -q` → **36 passed in 14.23 s**.
-  - NFR1 / T18 search timing across 10 requests on 100 seeded notes: `0.0349, 0.0291, 0.0260, 0.0250, 0.0299, 0.0289, 0.0240, 0.0264, 0.0258, 0.0236` s (**max 0.0349 s**, well below 2.0 s).
-- **Remaining before December 4 submission:** Enter verified member names, student IDs, real individual contributions, and instructor name in `docs/FINAL_REPORT.md`; optionally complete the 3-volunteer timed upload trial (NFR4 / T19) or keep it marked Not run; regenerate `output/pdf/Note_Sharing_Final_Report.pdf` from updated `docs/FINAL_REPORT.md`; commit/push to GitHub; run the 3-presenter live rehearsal.
+- Added `wsgi.py` (with `dotenv.load_dotenv`) and Python 3.10 `StrEnum` compatibility fallback in `note_sharing/models.py` for live PythonAnywhere deployment (`https://semihvrl.pythonanywhere.com`, GitHub repo `https://github.com/semih896/SWE_note_sharing`).
+- Added 9 new automated tests in `tests/test_ui_ux.py` covering landing stats + BR6 exclusion, course chips/metadata, inline PDF/PNG previews + BR2 notice, AJAX rating/duplicate-report `409` JSON handling, T16 DB-commit + cleanup-failure logging, pure fake-repository unit tests for `Ratings` and `Reports`, full Increment 1 CSRF matrix (`/register`, `/login`, `/logout`, `/notes/new`), and T21 mid-stream partial-write cleanup.
+- **Verification run (December 2, 2026):** Windows, Python 3.12.0, Flask 3.1.3, SQLAlchemy 2.1.9, Flask-WTF 1.3.0, pytest 9.2.0.
+  - `.\.venv\Scripts\python.exe -m pytest -v -s` → **40 passed in 12.46 s** (31 core/increment regression tests + 9 unit/CSRF/fault/UI tests).
+  - NFR1 / T18 search timing across 10 requests on 100 seeded notes: `0.0363, 0.0233, 0.0253, 0.0249, 0.0260, 0.0278, 0.0302, 0.0258, 0.0295, 0.0293` s (**max 0.0363 s**, well below 2.0 s).
+- **Remaining before December 4 submission:** Enter verified member names, student IDs, real individual contributions, and instructor name in `docs/FINAL_REPORT.md`; attach 2–3 live screenshots from `https://semihvrl.pythonanywhere.com`; optionally complete the 3-volunteer timed upload trial (NFR4 / T19) or keep it marked Not run; regenerate `output/pdf/Note_Sharing_Final_Report.pdf` from updated `docs/FINAL_REPORT.md`; push final report/test updates to GitHub and pull/reload on PythonAnywhere; run the 3-presenter live rehearsal.
 
 ## Prior status — November 30, 2026
 

@@ -88,12 +88,14 @@ November 30, 2026. Working tree based on `0cb9381`. Full suite ran with temporar
 
 ## UI/UX & verification update (December 2, 2026)
 
-December 2, 2026. Windows, Python 3.12.0, Flask 3.1.3, SQLAlchemy 2.1.9, pytest 9.2.0 (`.\.venv\Scripts\python.exe -m pytest -v -s`). Full suite expanded from 31 to **36 passing automated tests** with temporary SQLite and private uploads.
+December 2, 2026. Windows, Python 3.12.0, Flask 3.1.3, SQLAlchemy 2.1.9, pytest 9.2.0 (`.\.venv\Scripts\python.exe -m pytest -v -s`) and PythonAnywhere Linux Python 3.10 (`python -m pytest -q`). Full suite expanded from 31 to **40 passing automated tests** covering unit (in-memory fake repositories), integration, system, concurrency, CSRF, fault injection, and performance.
 
 | Cases | Status | Observed result |
 |---|---|---|
-| T01–T15, T17, T20–T33 (regression) | Pass | All 31 prior foundation, Increment 1, My Notes, and Increment 2 cases passed after the 60-30-10 UI/UX redesign and DTO enrichment. |
-| T16 (complete) | Pass | Added `test_database_commit_and_cleanup_failure_logs_safely` in `tests/test_ui_ux.py`. Confirmed safe `500` response (no internal error leak) and error-level log entry (`Could not clean up upload`) when both DB commit and storage delete fail. |
-| T18 (NFR1 repeat) | Pass | Ten searches over 100 seeded notes with batch-enriched card metadata peaked at **0.0349 s** (range `0.0236–0.0349 s`), remaining well under the 2.0 s threshold. |
+| T01–T15, T17, T20–T33 (regression) | Pass | All 31 prior foundation, Increment 1, My Notes, and Increment 2 cases passed after the 60-30-10 UI/UX redesign, DTO enrichment, and Python 3.10 `StrEnum` compatibility fallback. |
+| T07–T10 (pure unit level) | Pass | Added `test_rating_service_unit_with_fake_repositories` and `test_report_service_unit_with_fake_repositories` in `tests/test_ui_ux.py`, verifying BR1–BR3 and BR5 directly against in-memory fakes without HTTP or SQLite. |
+| T16 & T21 (complete fault cleanup) | Pass | Added `test_database_commit_and_cleanup_failure_logs_safely` (safe `500` + error log on failed cleanup) and `test_local_storage_cleans_partial_file_on_midstream_error` (zero partial files left in `uploads/` on mid-stream I/O error). |
+| T28 (full Increment 1 & 2 CSRF matrix) | Pass | Added `test_increment_one_routes_reject_missing_and_invalid_csrf` covering `/register`, `/login`, `/logout`, and `/notes/new` alongside existing Increment 2 and `/remove` CSRF tests. |
+| T18 (NFR1 repeat) | Pass | Ten searches over 100 seeded notes with batch-enriched card metadata peaked at **0.0363 s** (range `0.0233–0.0363 s`), well under the 2.0 s threshold. |
 | UI/UX additions (`tests/test_ui_ux.py`) | Pass | Verified landing overview live stats and BR6 hidden-note exclusion, `/notes` course filter chips and card metadata, inline `<img>`/`<iframe>` detail previews with BR2 owner notice, and progressive-enhancement `X-Requested-With: fetch` rating upsert (`200`) and duplicate report (`409 Conflict`) JSON responses. |
 | T19 (NFR4) | Not run | Three-volunteer timed first-upload trial remains pending for the team prior to submission. |
