@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Note Sharing App{% endblock %}</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("ns_theme");
+          document.documentElement.setAttribute("data-theme", saved === "light" ? "light" : "dark");
+        } catch (_) {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+    <link rel="stylesheet" href="{{ url_for('static', filename='bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  </head>
+  <body>
+    <header class="ns-header">
+      <nav class="ns-nav" id="primary-nav" aria-label="Main navigation">
+        <a class="ns-brand" href="{{ url_for('index') }}">
+          <span class="ns-brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+              <path d="M8 7h8"/>
+              <path d="M8 11h5"/>
+            </svg>
+          </span>
+          <span>NoteShare</span>
+          <span class="ns-brand-tag">CAMPUS</span>
+        </a>
+
+        <button class="ns-menu-toggle" id="nav-menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Toggle navigation">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="17" x2="20" y2="17"/>
+          </svg>
+        </button>
+
+        <div class="ns-nav-links">
+          {% if g.actor %}
+            <a class="ns-nav-link{% if request.endpoint == 'discovery.list_notes' %} is-active{% endif %}"
+               href="{{ url_for('discovery.list_notes') }}"
+               {% if request.endpoint == 'discovery.list_notes' %}aria-current="page"{% endif %}>
+              Browse notes
+            </a>
+            <a class="ns-nav-link{% if request.endpoint == 'notes.mine' %} is-active{% endif %}"
+               href="{{ url_for('notes.mine') }}"
+               {% if request.endpoint == 'notes.mine' %}aria-current="page"{% endif %}>
+              My notes
+            </a>
+            <a class="ns-nav-link{% if request.endpoint == 'notes.new' %} is-active{% endif %}"
+               href="{{ url_for('notes.new') }}"
+               {% if request.endpoint == 'notes.new' %}aria-current="page"{% endif %}>
+              Upload a note
+            </a>
+            {% if g.actor.role.value == 'MODERATOR' %}
+              <a class="ns-nav-link{% if request.endpoint in ('quality.queue', 'quality.inspect_hidden') %} is-active{% endif %}"
+                 href="{{ url_for('quality.queue') }}"
+                 {% if request.endpoint in ('quality.queue', 'quality.inspect_hidden') %}aria-current="page"{% endif %}>
+                Review reports
+              </a>
+            {% endif %}
+          {% endif %}
+        </div>
+
+        <div class="ns-nav-actions">
+          <button class="ns-theme-toggle" id="theme-toggle" type="button" aria-label="Switch color theme">
+            <span class="icon-moon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+              </svg>
+            </span>
+            <span class="icon-sun" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+              </svg>
+            </span>
+            <span data-theme-label>Light</span>
+          </button>
+
+          {% if g.actor %}
+            {% if g.actor.role.value == 'MODERATOR' %}
+              <span class="ns-role-pill">MOD</span>
+            {% endif %}
+            <form method="post" action="{{ url_for('auth.logout') }}" class="m-0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn-ghost-dark" type="submit">Sign out</button>
+            </form>
+          {% else %}
+            <a class="btn-ghost-dark" href="{{ url_for('auth.login') }}">Sign in</a>
+            <a class="btn-mint btn-mint-sm" href="{{ url_for('auth.register') }}">Register</a>
+          {% endif %}
+        </div>
+      </nav>
+    </header>
+
+    <main class="ns-main">
+      {% for message in get_flashed_messages() %}
+        <div class="ns-alert ns-alert-success" role="status">
+          <span>{{ message }}</span>
+        </div>
+      {% endfor %}
+      {% if error is defined and error is string %}
+        <div class="ns-alert ns-alert-danger" role="alert">
+          <span>{{ error }}</span>
+        </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="ns-footer">
+      <div class="ns-footer-inner">
+        <span><strong>Note Sharing App</strong> · University Course Notes Platform</span>
+        <span class="font-mono-code">PDF / JPG / PNG · ≤ 10 MB · @{{ config.UNIVERSITY_DOMAIN }}</span>
+      </div>
+    </footer>
+
+    <div id="toast-stack" class="ns-toast-stack" aria-live="polite"></div>
+    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  </body>
+</html>

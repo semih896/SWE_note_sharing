@@ -1,0 +1,64 @@
+@startuml
+class User {
+ id: int
+ email: string {unique, normalized}
+ passwordHash: string
+ role: Role
+ verifyPassword()
+}
+class Note {
+ id: int
+ ownerId: int
+ title: string
+ courseCode: string
+ description: string [0..1]
+ fileKey: string {unique}
+ contentType: string
+ status: NoteStatus
+ createdAt: datetime
+ isVisible()
+}
+class Rating {
+ userId: int
+ noteId: int
+ score: int {1..5}
+ updateScore()
+}
+class Report {
+ id: int
+ userId: int
+ noteId: int
+ reason: string
+ status: ReportStatus
+ dismiss()
+ accept()
+}
+enum Role {
+ STUDENT
+ MODERATOR
+}
+enum NoteStatus {
+ VISIBLE
+ HIDDEN
+ REMOVED
+}
+enum ReportStatus {
+ OPEN
+ ACCEPTED
+ DISMISSED
+}
+User "1" -- "0..*" Note : owns
+User "1" -- "0..*" Rating
+User "1" -- "0..*" Report
+Note "1" -- "0..*" Rating
+Note "1" -- "0..*" Report
+User ..> Role
+Note ..> NoteStatus
+Report ..> ReportStatus
+note bottom of Note
+ BR1/5: unique user/note pairs
+ BR2/5: no self-rating/report
+ BR3: three open reports hide note
+ BR7: logical removal retains records
+end note
+@enduml

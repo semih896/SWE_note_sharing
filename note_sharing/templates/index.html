@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Note Sharing App · Campus Study Hub{% endblock %}
+{% block content %}
+<section class="ns-hero">
+  <div class="ns-hero-inner">
+    <div class="ns-eyebrow">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+      </svg>
+      <span>Built for @{{ config.UNIVERSITY_DOMAIN }} students</span>
+    </div>
+
+    <h1 class="ns-hero-title">
+      Share verified course notes.<br>
+      <span>Find what you need fast.</span>
+    </h1>
+    <p class="ns-hero-lead">
+      One clean workspace for lecture PDFs, exam prep sheets, and whiteboard snapshots — curated by ratings and protected by community moderation.
+    </p>
+
+    <form class="ns-hero-search" action="{{ url_for('discovery.list_notes') }}" method="get" role="search">
+      <label class="sr-only" for="hero-q">Search course code or title</label>
+      <input id="hero-q" name="q" type="search" maxlength="200" data-search-focus
+             placeholder="Search by course code or title (e.g. CS101, Algorithms)…">
+      <button class="btn-mint" type="submit">Search notes</button>
+    </form>
+
+    <div class="d-flex flex-wrap gap-2">
+      {% if g.actor %}
+        <a class="btn-mint" href="{{ url_for('discovery.list_notes') }}">Browse all notes</a>
+        <a class="btn-ghost-dark" href="{{ url_for('notes.new') }}">Upload a note</a>
+      {% else %}
+        <a class="btn-mint" href="{{ url_for('auth.login') }}">Sign in</a>
+        <a class="btn-ghost-dark" href="{{ url_for('auth.register') }}">Create an account</a>
+      {% endif %}
+    </div>
+
+    <div class="ns-stats-grid">
+      <div class="ns-stat-item">
+        <span class="ns-stat-value">{{ overview.visible_notes if overview else 0 }}</span>
+        <span class="ns-stat-label">Visible notes</span>
+      </div>
+      <div class="ns-stat-item">
+        <span class="ns-stat-value">{{ overview.course_count if overview else 0 }}</span>
+        <span class="ns-stat-label">Active courses</span>
+      </div>
+      <div class="ns-stat-item">
+        <span class="ns-stat-value">{{ overview.contributor_count if overview else 0 }}</span>
+        <span class="ns-stat-label">Contributors</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ns-section">
+  <div class="ns-section-head">
+    <div>
+      <h2 class="ns-section-title">How it works</h2>
+      <p class="ns-section-sub">Three simple steps from campus login to exam-ready study material.</p>
+    </div>
+  </div>
+
+  <div class="ns-steps-grid">
+    <article class="ns-card">
+      <div class="ns-step-num">01</div>
+      <h3 class="h5 fw-bold mb-2">Join with campus email</h3>
+      <p class="text-sec mb-0">
+        Register once with your <span class="font-mono-code">@{{ config.UNIVERSITY_DOMAIN }}</span> address. Passwords are protected with salted hashing and server-side session checks.
+      </p>
+    </article>
+
+    <article class="ns-card">
+      <div class="ns-step-num">02</div>
+      <h3 class="h5 fw-bold mb-2">Upload validated files</h3>
+      <p class="text-sec mb-0">
+        Drop PDF, JPG, or PNG notes up to <span class="font-mono-code">10 MB</span>. File signatures are verified server-side and stored privately outside public static directories.
+      </p>
+    </article>
+
+    <article class="ns-card">
+      <div class="ns-step-num">03</div>
+      <h3 class="h5 fw-bold mb-2">Rate &amp; keep quality high</h3>
+      <p class="text-sec mb-0">
+        Filter by course code, preview in-page, score helpful uploads from 1–5, and flag issues so moderators keep the library trustworthy.
+      </p>
+    </article>
+  </div>
+</section>
+
+<section class="ns-section mb-0">
+  <div class="ns-section-head">
+    <div>
+      <h2 class="ns-section-title">Latest shared notes</h2>
+      <p class="ns-section-sub">
+        {% if g.actor %}
+          Recently uploaded material available across campus courses.
+        {% else %}
+          Preview what students are sharing — sign in to open previews and download files.
+        {% endif %}
+      </p>
+    </div>
+    <a class="btn-ghost" href="{{ url_for('discovery.list_notes') }}">Explore library →</a>
+  </div>
+
+  {% if overview and overview.featured_notes %}
+    <div class="ns-notes-grid">
+      {% for note in overview.featured_notes %}
+        {% set badge = note.content_type|file_badge %}
+        <article class="ns-card ns-card-interactive">
+          <div class="ns-card-top">
+            <span class="ns-course-badge">{{ note.course_code }}</span>
+            <span class="ns-type-badge ns-type-{{ badge|lower }}">{{ badge }}</span>
+          </div>
+          <h3 class="ns-note-title">
+            <a href="{{ url_for('notes.detail', note_id=note.id) }}">{{ note.title }}</a>
+          </h3>
+          <div class="ns-card-meta">
+            <span class="ns-meta-pair">
+              {% if note.average is not none %}
+                <span class="ns-star-inline">★ {{ '%.1f'|format(note.average) }}</span>
+                <span>({{ note.rating_count }})</span>
+              {% else %}
+                <span>No ratings yet</span>
+              {% endif %}
+            </span>
+            <span class="font-mono-code">{{ note.created_at.strftime('%Y-%m-%d') }}</span>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="ns-empty">
+      <div class="ns-empty-icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="12" y1="18" x2="12" y2="12"/>
+          <line x1="9" y1="15" x2="15" y2="15"/>
+        </svg>
+      </div>
+      <h3 class="h5 fw-bold mb-2">Be the first to share a note</h3>
+      <p class="text-sec mb-3">Once students upload PDF, JPG, or PNG notes, the latest highlights will appear right here.</p>
+      <a class="btn-mint" href="{{ url_for('notes.new' if g.actor else 'auth.register') }}">
+        {{ 'Upload the first note' if g.actor else 'Create a student account' }}
+      </a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

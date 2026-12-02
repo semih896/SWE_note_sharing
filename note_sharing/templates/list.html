@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Browse notes · Note Sharing App{% endblock %}
+{% block content %}
+<div class="ns-section-head mb-4">
+  <div>
+    <h1 class="h2 fw-bold mb-1">Browse notes</h1>
+    <p class="text-sec mb-0">
+      {% if query.strip() %}
+        Showing {{ notes|length }} visible result{{ '' if notes|length == 1 else 's' }} for
+        <span class="font-mono-code text-accent">“{{ query.strip() }}”</span>
+      {% else %}
+        Explore {{ notes|length }} visible course note{{ '' if notes|length == 1 else 's' }} shared by students.
+      {% endif %}
+    </p>
+  </div>
+  <a class="btn-mint" href="{{ url_for('notes.new') }}">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <line x1="12" y1="5" x2="12" y2="19"/>
+      <line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+    <span>Upload a note</span>
+  </a>
+</div>
+
+<form action="{{ url_for('discovery.list_notes') }}" method="get" role="search">
+  <label class="sr-only" for="q">Course code or title</label>
+  <div class="ns-search-shell">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-sec flex-shrink-0" aria-hidden="true">
+      <circle cx="11" cy="11" r="8"/>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+    <input class="ns-search-input" type="search" id="q" name="q" value="{{ query }}" maxlength="200"
+           data-search-focus placeholder="Search by course code or title (e.g. CS101, Algorithms)…">
+    <kbd class="ns-kbd" title="Press / to focus search">/</kbd>
+    {% if query.strip() %}
+      <a class="btn-ghost btn-mint-sm" href="{{ url_for('discovery.list_notes') }}">Clear</a>
+    {% endif %}
+    <button class="btn-mint btn-mint-sm" type="submit">Search</button>
+  </div>
+</form>
+
+{% if courses %}
+  <div class="ns-chips-bar" aria-label="Quick filter by course code">
+    <a class="ns-chip{% if not query.strip() %} is-active{% endif %}"
+       href="{{ url_for('discovery.list_notes') }}">All courses</a>
+    {% for code in courses %}
+      <a class="ns-chip{% if query.strip().upper() == code %} is-active{% endif %}"
+         href="{{ url_for('discovery.list_notes', q=code) }}">{{ code }}</a>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% if notes %}
+  <div class="ns-notes-grid">
+    {% for note in notes %}
+      {% set badge = note.content_type|file_badge %}
+      <article class="ns-card ns-card-interactive">
+        <div class="ns-card-top">
+          <span class="ns-course-badge">{{ note.course_code }}</span>
+          <span class="ns-type-badge ns-type-{{ badge|lower }}">{{ badge }}</span>
+        </div>
+
+        <h2 class="ns-note-title">
+          <a href="{{ url_for('notes.detail', note_id=note.id) }}">{{ note.title }}</a>
+        </h2>
+
+        <div class="ns-card-meta">
+          <span class="ns-meta-pair">
+            {% if note.average is not none %}
+              <span class="ns-star-inline">★ {{ '%.1f'|format(note.average) }}</span>
+              <span>({{ note.rating_count }})</span>
+            {% else %}
+              <span>Unrated</span>
+            {% endif %}
+          </span>
+
+          <div class="d-flex align-items-center gap-2 font-mono-code">
+            {% if note.file_size %}
+              <span>{{ note.file_size|format_bytes }}</span>
+            {% endif %}
+            {% if note.owner_label %}
+              <span>· @{{ note.owner_label }}</span>
+            {% endif %}
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% elif not error %}
+  <div class="ns-empty">
+    <div class="ns-empty-icon" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"/>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+    </div>
+    <h2 class="h5 fw-bold mb-2">
+      {{ 'No notes match your search.' if query.strip() else 'No notes have been shared yet.' }}
+    </h2>
+    <p class="text-sec mb-3">
+      {% if query.strip() %}
+        Try a shorter course code, another keyword, or clear your filter to browse all visible notes.
+      {% else %}
+        Upload your first lecture PDF or photo to start building the campus library.
+      {% endif %}
+    </p>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+      {% if query.strip() %}
+        <a class="btn-ghost" href="{{ url_for('discovery.list_notes') }}">Reset search</a>
+      {% endif %}
+      <a class="btn-mint" href="{{ url_for('notes.new') }}">Upload a note</a>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

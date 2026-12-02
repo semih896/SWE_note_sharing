@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Request unsuccessful · Note Sharing App{% endblock %}
+{% block content %}
+<div class="ns-auth-wrap" style="max-width: 540px;">
+  <div class="ns-card text-center py-5">
+    <div class="ns-empty-icon mb-3" style="background: var(--danger-bg); color: var(--danger);" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="8" x2="12" y2="12"/>
+        <line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+    </div>
+
+    {% if error and error.code %}
+      <span class="ns-status-badge ns-status-danger mb-2">HTTP {{ error.code }}</span>
+    {% else %}
+      <span class="ns-status-badge ns-status-danger mb-2">HTTP 500</span>
+    {% endif %}
+
+    <h1 class="h3 fw-bold mb-2">Request unsuccessful</h1>
+    <p class="text-sec mb-4">
+      {{ error.description if error else 'A database error occurred. Please try again.' }}
+    </p>
+
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+      <a class="btn-mint" href="{{ url_for('index') }}">Return to the home page</a>
+      {% if g.actor %}
+        <a class="btn-ghost" href="{{ url_for('discovery.list_notes') }}">Browse notes</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

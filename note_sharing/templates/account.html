@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Register' if register else 'Sign in' }} · Note Sharing App{% endblock %}
+{% block content %}
+<div class="ns-auth-wrap">
+  <div class="ns-card">
+    <div class="mb-4">
+      <span class="ns-course-badge mb-3">@{{ config.UNIVERSITY_DOMAIN }}</span>
+      <h1 class="h3 fw-bold mb-1">{{ 'Create an account' if register else 'Sign in' }}</h1>
+      <p class="text-sec mb-0">
+        {% if register %}
+          Use your approved university email address ending in <span class="font-mono-code">@{{ config.UNIVERSITY_DOMAIN }}</span>.
+        {% else %}
+          Access shared lecture notes, upload files, and rate helpful resources.
+        {% endif %}
+      </p>
+    </div>
+
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="mb-3">
+        <label class="ns-field-label" for="email">University email</label>
+        <input class="ns-input" id="email" name="email" type="email" autocomplete="username"
+               placeholder="name@{{ config.UNIVERSITY_DOMAIN }}"
+               value="{{ email }}" maxlength="254" required>
+      </div>
+
+      <div class="mb-4">
+        <label class="ns-field-label" for="password">
+          <span>Password</span>
+          {% if register %}<span class="font-mono-code text-sec" style="font-size:0.75rem;">8–128 chars</span>{% endif %}
+        </label>
+        <input class="ns-input" id="password" name="password" type="password"
+               autocomplete="{{ 'new-password' if register else 'current-password' }}"
+               placeholder="{{ 'Choose a strong password' if register else 'Enter your password' }}"
+               {% if register %}minlength="8"{% endif %} maxlength="128" required>
+      </div>
+
+      <button class="btn-mint w-100" type="submit">{{ 'Register' if register else 'Sign in' }}</button>
+    </form>
+
+    <div class="mt-4 pt-3 text-center text-sec" style="border-top: 1px solid var(--border-subtle); font-size: 0.9rem;">
+      {% if register %}
+        Already have an account? <a class="fw-semibold" href="{{ url_for('auth.login') }}">Sign in</a>
+      {% else %}
+        New to NoteShare? <a class="fw-semibold" href="{{ url_for('auth.register') }}">Create an account</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

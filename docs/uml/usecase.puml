@@ -1,0 +1,45 @@
+@startuml
+left to right direction
+actor Visitor
+actor Student
+actor Moderator
+Moderator --|> Student
+rectangle "Note Sharing App" {
+usecase "Register" as R
+usecase "Log in" as L
+usecase "Log out" as O
+usecase "Upload note" as U
+usecase "Validate file" as V
+usecase "Search notes" as S
+usecase "View / download" as D
+usecase "Delete own note" as X
+usecase "Rate note" as A
+usecase "Report note" as P
+usecase "Hide note" as H
+usecase "Review reports" as M
+usecase "Accept report" as AC
+usecase "Dismiss report" as DI
+usecase "Remove note" as RM
+usecase "Inspect hidden metadata" as I
+}
+Visitor -- R
+Visitor -- L
+Student -- O
+Student -- U
+Student -- S
+Student -- D
+Student -- X
+Student -- A
+Student -- P
+Moderator -- M
+Moderator -- RM
+Moderator -- I
+U ..> V : <<include>>
+H ..> P : <<extend>> [3 open]
+AC ..> M : <<extend>>
+DI ..> M : <<extend>>
+note right of S
+  Note workflows require an authenticated session.
+  Standard file routes serve only visible notes.
+end note
+@enduml

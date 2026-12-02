@@ -1,0 +1,43 @@
+@startuml
+actor Student
+participant UI
+participant ReportController as C
+participant ReportService as S
+participant "Repositories / Unit of Work" as R
+database SQLite as DB
+Student -> UI : Submit reason
+UI -> C : POST /notes/{id}/reports
+C -> C : validate CSRF and resolve session actor
+note over C,S : Continue with an authenticated actor and a nonblank reason.
+C -> S : create_report(actor, note_id, reason)
+S -> R : BEGIN IMMEDIATE, load note and lifetime report
+R -> DB : SELECT note / report
+DB --> R : rows
+R --> S : note + existing report
+alt hidden, removed, owned by actor, or already reported
+ S -> R : rollback
+ S --> C : reject
+ C --> UI : 404 / 403 / 409
+else valid
+ S -> R : insert OPEN report; count OPEN
+ R -> DB : INSERT; COUNT
+ DB --> R : count
+ R --> S : count
+ opt count >= 3
+ S -> R : set HIDDEN
+ R -> DB : UPDATE note
+ end
+ S -> R : commit
+ alt persistence failure
+ R -> DB : rollback
+ R --> S : failure
+ S --> C : persistence failure
+ C --> UI : safe 500
+ else success
+ R --> S : committed
+ S --> C : report ID
+ C --> UI : 303 to note listing
+ end
+end
+UI --> Student : Show result
+@enduml

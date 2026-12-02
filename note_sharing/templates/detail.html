@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}{{ note.title }} · Note Sharing App{% endblock %}
+{% block content %}
+{% set badge = note.content_type|file_badge %}
+<div class="mb-3">
+  <a class="text-sec fw-semibold" href="{{ url_for('discovery.list_notes') }}">← Browse notes</a>
+</div>
+
+<div class="ns-detail-layout">
+  <section class="d-flex flex-column gap-3">
+    <div class="ns-card">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="ns-course-badge">{{ note.course_code }}</span>
+        <span class="ns-type-badge ns-type-{{ badge|lower }}">{{ badge }}</span>
+        {% if note.file_size %}
+          <span class="font-mono-code text-sec" style="font-size:0.8rem;">{{ note.file_size|format_bytes }}</span>
+        {% endif %}
+        <span class="font-mono-code text-sec ms-auto" style="font-size:0.8rem;">
+          {% if note.owner_label %}@{{ note.owner_label }} · {% endif %}{{ note.created_at.strftime('%Y-%m-%d') }}
+        </span>
+      </div>
+
+      <h1 class="h2 fw-bold mb-2">{{ note.title }}</h1>
+
+      {% if note.description %}
+        <p class="text-sec mb-3" style="white-space: pre-line;">{{ note.description }}</p>
+      {% endif %}
+
+      <div class="d-flex flex-wrap align-items-center gap-2 pt-3" style="border-top: 1px solid var(--border-subtle);">
+        <a class="btn-mint" href="{{ url_for('notes.download', note_id=note.id) }}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>Download {{ badge }}</span>
+        </a>
+        <a class="btn-ghost" href="{{ url_for('notes.view', note_id=note.id) }}" target="_blank" rel="noopener">
+          View file
+        </a>
+        {% if note.owner_id == g.actor.user_id or g.actor.role.value == 'MODERATOR' %}
+          <form class="ms-auto m-0" method="post" action="{{ url_for('notes.remove', note_id=note.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn-danger-soft" type="submit">Remove note</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="ns-card p-3">
+      <div class="d-flex align-items-center justify-content-between mb-2 px-1">
+        <h2 class="h6 fw-bold mb-0">Inline preview</h2>
+        <span class="font-mono-code text-sec" style="font-size:0.76rem;">{{ note.content_type }}</span>
+      </div>
+      <div class="ns-preview-frame">
+        {% if note.content_type in ('image/jpeg', 'image/png') %}
+          <img class="ns-preview-img" src="{{ url_for('notes.view', note_id=note.id) }}" alt="Inline preview of {{ note.title }}">
+        {% else %}
+          <iframe class="ns-preview-pdf" src="{{ url_for('notes.view', note_id=note.id) }}" title="PDF preview of {{ note.title }}"></iframe>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <aside class="d-flex flex-column gap-3">
+    <div class="ns-card">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <h2 class="h6 fw-bold mb-0">Community rating</h2>
+        <span class="ns-star-inline font-mono-code" id="note-average-display">
+          {{ '%.1f / 5'|format(note.average) if note.average is not none else 'No ratings yet' }}
+        </span>
+      </div>
+      {% if note.rating_count %}
+        <p class="text-sec mb-3" style="font-size:0.84rem;">
+          Based on {{ note.rating_count }} student rating{{ '' if note.rating_count == 1 else 's' }}.
+        </p>
+      {% endif %}
+
+      {% if note.owner_id != g.actor.user_id %}
+        <form id="rating-form" method="post" action="{{ url_for('quality.rate', note_id=note.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="ns-field-label" for="score">
+            <span>{{ 'Update your rating' if note.user_rating else 'Rate this note' }}</span>
+          </label>
+          <select class="sr-only" name="score" id="score" required>
+            <option value="">Choose 1–5</option>
+            {% for s in range(1, 6) %}
+              <option value="{{ s }}"{% if note.user_rating == s %} selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+
+          <div class="ns-star-group" role="group" aria-label="Rate 1 to 5 stars">
+            {% for s in range(1, 6) %}
+              <button type="button" class="ns-star-btn{% if note.user_rating and s <= note.user_rating %} is-selected{% endif %}"
+                      data-star-value="{{ s }}" aria-label="{{ s }} star{{ '' if s == 1 else 's' }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                </svg>
+              </button>
+            {% endfor %}
+          </div>
+
+          <p id="star-hint" class="ns-field-hint mt-0 mb-3">
+            {% if note.user_rating %}
+              Your current score is {{ note.user_rating }} / 5. Submitting updates it (BR1).
+            {% else %}
+              Select 1–5 stars. You can update your rating anytime (BR1).
+            {% endif %}
+          </p>
+
+          <button id="rating-submit-btn" class="btn-mint w-100" type="submit">
+            {{ 'Update rating' if note.user_rating else 'Save rating' }}
+          </button>
+        </form>
+      {% else %}
+        <div class="ns-alert ns-alert-info mb-0" role="note">
+          <span><strong>Your upload (BR2):</strong> Owners cannot rate or report their own notes.</span>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if note.owner_id != g.actor.user_id %}
+      <div class="ns-card">
+        <h2 class="h6 fw-bold mb-2">Spot a problem?</h2>
+        <p class="text-sec mb-3" style="font-size:0.86rem;">
+          Flag inaccurate, unreadable, or unauthorized material for moderator review. Three distinct open reports automatically hide a note (BR3).
+        </p>
+        {% if note.has_reported %}
+          <div class="ns-alert ns-alert-warning mb-3" style="font-size:0.84rem;">
+            <span>You already submitted a lifetime report for this note (BR5).</span>
+          </div>
+        {% endif %}
+        <button id="open-report-modal" class="btn-danger-soft w-100" type="button">
+          Report this note
+        </button>
+      </div>
+    {% endif %}
+  </aside>
+</div>
+
+{% if note.owner_id != g.actor.user_id %}
+  <div id="report-modal-backdrop" class="ns-modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+    <div class="ns-modal">
+      <div class="ns-modal-header">
+        <div>
+          <h2 id="report-modal-title" class="h5 fw-bold mb-0">Report this note</h2>
+          <p class="text-sec mb-0" style="font-size:0.84rem;">One lifetime report per user per note (BR5).</p>
+        </div>
+        <button class="ns-modal-close" type="button" data-close-report-modal aria-label="Close modal">✕</button>
+      </div>
+
+      <form id="report-form" method="post" action="{{ url_for('quality.report', note_id=note.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label class="ns-field-label" for="reason">
+            <span>Reason</span>
+            <span id="reason-counter" class="font-mono-code text-sec" style="font-size:0.75rem;">0 / 500</span>
+          </label>
+          <textarea class="ns-textarea" name="reason" id="reason" rows="4" maxlength="500" required
+                    placeholder="Briefly explain why a moderator should review this upload…"></textarea>
+        </div>
+        <div class="d-flex justify-content-end gap-2">
+          <button class="btn-ghost" type="button" data-close-report-modal>Cancel</button>
+          <button id="report-submit-btn" class="btn-danger-soft" type="submit">Submit report</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

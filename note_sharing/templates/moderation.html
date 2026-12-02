@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Review reports · Note Sharing App{% endblock %}
+{% block content %}
+<div class="ns-section-head mb-4">
+  <div>
+    <span class="ns-course-badge mb-2">MODERATOR QUEUE · BR3 / FR7</span>
+    <h1 class="h2 fw-bold mb-1">Review reports</h1>
+    <p class="text-sec mb-0">
+      Accepting a report removes the note terminally and closes remaining open reports. Dismissing restores visibility when fewer than three active reports remain.
+    </p>
+  </div>
+  <span class="ns-status-badge {{ 'ns-status-hidden' if reports else 'ns-status-visible' }}">
+    {{ reports|length }} pending review{{ '' if reports|length == 1 else 's' }}
+  </span>
+</div>
+
+{% for report in reports %}
+  {% set badge = report.note.content_type|file_badge %}
+  {% set at_threshold = report.open_count >= 3 %}
+  <article class="ns-mod-card{% if at_threshold %} is-threshold{% endif %}">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <span class="ns-course-badge">{{ report.note.course_code }}</span>
+      <span class="ns-type-badge ns-type-{{ badge|lower }}">{{ badge }}</span>
+      <span class="ns-status-badge {{ 'ns-status-danger' if at_threshold else 'ns-status-hidden' }}">
+        {{ report.open_count }} open
+      </span>
+      {% if at_threshold %}
+        <span class="ns-status-badge ns-status-hidden">BR3 3+ threshold</span>
+      {% endif %}
+      <span class="ns-status-badge {{ 'ns-status-hidden' if report.note_status.value == 'HIDDEN' else 'ns-status-visible' }} ms-auto">
+        {{ report.note_status.value|lower }}
+      </span>
+    </div>
+
+    <h2 class="h5 fw-bold mb-1">
+      {% if report.note_status.value == 'HIDDEN' %}
+        <a href="{{ url_for('quality.inspect_hidden', note_id=report.note.id) }}">{{ report.note.title }}</a>
+      {% else %}
+        <a href="{{ url_for('notes.detail', note_id=report.note.id) }}">{{ report.note.title }}</a>
+      {% endif %}
+    </h2>
+    <p class="text-sec mb-0" style="font-size:0.84rem;">
+      {% if report.note_status.value == 'HIDDEN' %}
+        Click title to inspect hidden note metadata (BR6).
+      {% else %}
+        Note is currently visible; open title to inspect details.
+      {% endif %}
+    </p>
+
+    <div class="ns-reason-box">
+      <div class="font-mono-code text-sec mb-1" style="font-size:0.74rem;">REPORT #{{ report.id }} REASON</div>
+      <div>{{ report.reason }}</div>
+    </div>
+
+    <form class="d-flex flex-wrap gap-2" method="post" action="{{ url_for('quality.review', report_id=report.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn-danger-soft" type="submit" name="decision" value="accept">Accept and remove note</button>
+      <button class="btn-ghost" type="submit" name="decision" value="dismiss">Dismiss report</button>
+    </form>
+  </article>
+{% else %}
+  <div class="ns-empty">
+    <div class="ns-empty-icon" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+        <polyline points="22 4 12 14.01 9 11.01"/>
+      </svg>
+    </div>
+    <h2 class="h5 fw-bold mb-2">No open reports.</h2>
+    <p class="text-sec mb-0">All community flags have been reviewed. The moderation queue is clear.</p>
+  </div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,30 @@
+@startuml
+|Student|
+start
+repeat
+:Enter title, course, optional description, file;
+:Submit upload;
+|System|
+if (Authenticated and valid CSRF token?) then (yes)
+if (Required fields, signature, size valid?) then (yes)
+:Save file with generated key;
+if (Storage succeeded?) then (yes)
+:Save VISIBLE note in transaction;
+if (Commit succeeded?) then (yes)
+|Student|
+:See success;
+stop
+else (no)
+|System|
+:Rollback and attempt file cleanup;
+:Log cleanup failure if needed;
+endif
+endif
+endif
+endif
+:Return error;
+|Student|
+:See error;
+repeat while (Retry?) is (yes)
+stop
+@enduml
